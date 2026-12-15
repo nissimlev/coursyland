@@ -172,6 +172,13 @@ footer p{max-width:720px;margin:0 auto}
 .ask{background:var(--lime-soft);border:2px solid var(--lime);border-radius:16px;padding:20px 22px;max-width:640px;margin:12px auto 0;font-size:20px;font-weight:800;color:#2c3d10;line-height:1.5}
 .ask span{display:block;font-size:17px;font-weight:500;margin-top:6px}
 .option .go{color:inherit}
+.key{background:var(--warn-soft);border:3px solid var(--warn);border-radius:16px;padding:22px 18px;max-width:680px;margin:6px auto 18px;color:#7a2c0a}
+.key h3{font-size:clamp(30px,5.4vw,44px);line-height:1.2;font-weight:900;margin:0 0 10px;color:var(--warn)}
+.key p{font-size:clamp(20px,2.8vw,24px);line-height:1.45;font-weight:700;margin:0 auto}
+.numbered{margin:0;flex:0 1 calc(50% - 7px)}
+.numbered figcaption{font-size:40px;line-height:1;font-weight:900;margin-top:16px}
+.shots .numbered .shot{max-width:100%;margin-top:10px}
+@media (max-width:640px){.numbered{flex-basis:100%}}
 </style>
 <!-- Analytics -->
 <script src="/assets/analytics.js" defer></script>
@@ -482,15 +489,24 @@ footer p{max-width:720px;margin:0 auto}
 
       <div class="step">
         <div class="no">3</div>
-        <p><strong>פותחים חשבון 24X</strong> עם הקוד וההאש:</p>
+        <div class="key">
+          <h3>החלק הכי חשוב במדריך!<br>פותחים חשבון 24X</h3>
+          <p>אם תדלגו על החלק הזה לא תהיה לכם הכפלה של 24.</p>
+        </div>
         <ul class="clean">
-          <li>מורידים את הסימון מ-<span class="en">Community Token</span></li>
+          <li>פותחים את <span class="en">Community Token</span> בחץ הקטן (מסומן בצילום)</li>
           <li>בשדה Code מקלידים <span class="code">#AiTech</span> ולוחצים <span class="en">Verify</span></li>
           <li>בשדה Hash מקלידים <span class="code">00000</span> ולוחצים <span class="en">Submit</span></li>
         </ul>
         <div class="shots">
-          <img class="shot" src="../images/s3-05.jpg" alt="הזנת קוד" loading="lazy">
-          <img class="shot" src="../images/s3-06.jpg" alt="וי כחול: חשבון 24X נוצר" loading="lazy">
+          <figure class="numbered">
+            <figcaption>1</figcaption>
+            <img class="shot" src="../images/s3-05.jpg" alt="פתיחת Community Token והזנת הקוד" loading="lazy">
+          </figure>
+          <figure class="numbered">
+            <figcaption>2</figcaption>
+            <img class="shot" src="../images/s3-06.jpg" alt="הזנת ה-Hash ולחיצה על Submit" loading="lazy">
+          </figure>
         </div>
         <div class="note tip"><b>וי כחול = הצלחה</b>הוא מסמן שחשבון ה-24X נוצר.</div>
       </div>
