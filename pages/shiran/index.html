@@ -255,6 +255,14 @@
   }
   .bonus svg{flex-shrink:0;margin-top:3px}
   .bonus p{margin:0;font-size:15.5px}
+  .bonus-feature{
+    max-width:720px;margin:36px auto 0;
+    background:rgba(255,255,255,.14);
+    border:1px solid rgba(255,255,255,.28);
+    border-radius:var(--radius);overflow:hidden;
+  }
+  .bonus-feature img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+  .bonus-feature .bonus{background:none;border:none;border-radius:0}
 
   /* checklist (who it's for) */
   .checklist{display:grid;gap:14px;margin-top:34px;max-width:760px;margin-inline:auto}
@@ -605,6 +613,14 @@
     <span class="eyebrow on-accent center" style="display:block;width:fit-content;margin-inline:auto">בונוסים</span>
     <h2 class="section-title on-accent fade">מה עוד מחכה לך בפנים</h2>
     <div class="divider"></div>
+
+    <div class="bonus-feature fade">
+      <img src="/pages/shiran/img/bonus-booklet.webp" alt="חוברת הקורס להורדה והפתעות נוספות" width="1200" height="675" loading="lazy">
+      <div class="bonus">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="11" stroke="white" stroke-width="1.6"/><path d="M8 12.5l2.4 2.4L16 9.5" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <p><strong>חוברת הקורס להורדה</strong>, והפתעות נוספות שהכנתי לך.</p>
+      </div>
+    </div>
 
     <h3 class="fade center" style="margin-top:36px;font-size:20px;color:#fff">ליווי אישי</h3>
     <div class="bonuses fade" style="margin-top:16px">
