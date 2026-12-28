@@ -209,22 +209,20 @@
   .principle-card p{font-size:15px;color:var(--color-text-soft);margin:0}
 
   /* lessons */
-  .lessons{display:grid;gap:18px;margin-top:36px}
+  .lessons{display:grid;gap:22px;margin-top:36px}
+  @media(min-width:600px){.lessons{grid-template-columns:repeat(2,1fr)}}
+  @media(min-width:1000px){.lessons{grid-template-columns:repeat(4,1fr)}}
   .lesson{
-    display:grid;grid-template-columns:auto 1fr;gap:18px;
-    background:#fff;border-radius:var(--radius);padding:22px;
+    display:flex;flex-direction:column;
+    background:#fff;border-radius:var(--radius);overflow:hidden;
     box-shadow:var(--shadow);
-    border-right:5px solid var(--color-primary);
-    align-items:start;
+    border-bottom:4px solid var(--color-primary);
+    transition:transform .2s ease, box-shadow .2s ease;
   }
-  .lesson-num{
-    width:52px;height:52px;border-radius:50%;
-    background:var(--color-primary-tint);color:var(--color-primary-dark);
-    display:flex;align-items:center;justify-content:center;
-    font-family:var(--font-heading);font-weight:700;font-size:22px;
-    flex-shrink:0;
-  }
-  .lesson h4{font-size:18px;margin-bottom:6px}
+  .lesson:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgba(42,20,33,.14)}
+  .lesson img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+  .lesson-body{padding:16px 18px 20px}
+  .lesson h4{font-size:18px;margin-bottom:6px;color:var(--color-primary-dark)}
   .lesson p{font-size:15px;color:var(--color-text-soft);margin:0}
 
   .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px;justify-content:center}
@@ -522,57 +520,57 @@
 
     <div class="lessons fade">
       <div class="lesson">
-        <div class="lesson-num">1</div>
-        <div>
+        <img src="/pages/shiran/img/lesson-1.webp" alt="שיעור 1: היסטוריה של הלידה" width="800" height="450" loading="lazy">
+        <div class="lesson-body">
           <h4>היסטוריה של הלידה</h4>
           <p>איך הגענו ללידה של היום, ומה אפשר לבחור אחרת.</p>
         </div>
       </div>
       <div class="lesson">
-        <div class="lesson-num">2</div>
-        <div>
+        <img src="/pages/shiran/img/lesson-2.webp" alt="שיעור 2: הורמונים" width="800" height="450" loading="lazy">
+        <div class="lesson-body">
           <h4>הורמונים</h4>
           <p>מה מניע את הלידה, ואיך לתמוך בגוף.</p>
         </div>
       </div>
       <div class="lesson">
-        <div class="lesson-num">3</div>
-        <div>
+        <img src="/pages/shiran/img/lesson-3.webp" alt="שיעור 3: מלווה הלידה" width="800" height="450" loading="lazy">
+        <div class="lesson-body">
           <h4>מלווה הלידה</h4>
           <p>התפקיד של בן הזוג, כולל טכניקות מגע ונקודות לחיצה.</p>
         </div>
       </div>
       <div class="lesson">
-        <div class="lesson-num">4</div>
-        <div>
+        <img src="/pages/shiran/img/lesson-4.webp" alt="שיעור 4: שלבי הלידה" width="800" height="450" loading="lazy">
+        <div class="lesson-body">
           <h4>שלבי הלידה</h4>
           <p>מה קורה בכל שלב, ומה עוזר בו.</p>
         </div>
       </div>
       <div class="lesson">
-        <div class="lesson-num">5</div>
-        <div>
+        <img src="/pages/shiran/img/lesson-5.webp" alt="שיעור 5: הצוות הרפואי" width="800" height="450" loading="lazy">
+        <div class="lesson-body">
           <h4>הצוות הרפואי</h4>
           <p>איך לתקשר איתו ולהפוך אותו לשותף.</p>
         </div>
       </div>
       <div class="lesson">
-        <div class="lesson-num">6</div>
-        <div>
+        <img src="/pages/shiran/img/lesson-6.webp" alt="שיעור 6: כאב ודרכי התמודדות" width="800" height="450" loading="lazy">
+        <div class="lesson-body">
           <h4>כאב ודרכי התמודדות</h4>
           <p>להבין את הכאב, ולעבוד איתו במקום להילחם בו.</p>
         </div>
       </div>
       <div class="lesson">
-        <div class="lesson-num">7</div>
-        <div>
+        <img src="/pages/shiran/img/lesson-7.webp" alt="שיעור 7: נשימות" width="800" height="450" loading="lazy">
+        <div class="lesson-body">
           <h4>נשימות</h4>
           <p>נשימה שמלווה אותך דרך הצירים.</p>
         </div>
       </div>
       <div class="lesson">
-        <div class="lesson-num">8</div>
-        <div>
+        <img src="/pages/shiran/img/lesson-8.webp" alt="שיעור 8: תנוחות" width="800" height="450" loading="lazy">
+        <div class="lesson-body">
           <h4>תנוחות</h4>
           <p>תנועה ותנוחות שעוזרות לך ולגוף שלך.</p>
         </div>
