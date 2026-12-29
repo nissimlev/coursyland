@@ -170,6 +170,10 @@ p+p{margin-top:14px}
 
 footer{background:#1C0A16;color:#E7D9DF;padding:44px 20px 110px;font-size:17px}
 footer strong{color:#D9B97F}
+footer{text-align:center}
+footer nav{margin-top:14px;display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;font-size:14px}
+footer nav a{color:#C9B6BF}
+footer nav a:hover{color:#fff}
 
 /* sticky mobile CTA */
 .sticky{position:fixed;inset:auto 0 0 0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(43,15,34,.96);color:#F5EFE7;transform:translateY(110%);transition:transform 260ms var(--ease-out)}
@@ -507,6 +511,12 @@ footer strong{color:#D9B97F}
 
 <footer>
   <p>נוצר על ידי <strong>קורסילנד</strong></p>
+  <nav aria-label="קישורי תחתית">
+    <a href="/מסמכים/files/accessibility.html">הצהרת נגישות</a>
+    <a href="/מסמכים/files/privacy.html">מדיניות פרטיות</a>
+    <a href="/מסמכים/files/terms.html">תנאי שימוש</a>
+    <a href="/מסמכים/files/refunds.html">ביטולים והחזרים</a>
+  </nav>
 </footer>
 
 <div class="sticky" id="sticky"><span>סוד המטוטלת</span><a href="#purchase">להצטרפות</a></div>
