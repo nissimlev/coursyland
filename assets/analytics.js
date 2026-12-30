@@ -29,6 +29,10 @@
        once — מפתח; האירוע נשלח פעם אחת בלבד לכל דפדפן (רענון לא נספר)
      noBanner (אופציונלי) — הדף לא מציג באנר ומודד כל עוד המבקר לא סירב
               במפורש (לדפי תודה, אחרי שהמבקר כבר אישר בדף המכירה)
+     clickEvent (אופציונלי) — { selector, event }: אירוע שנשלח בלחיצה על קישור
+              שתואם ל-selector (למשל InitiateCheckout על כפתור התשלום). נשלח רק
+              אם הפיקסל כבר נטען (כלומר אחרי הסכמה). הניווט מתעכב 300ms כדי
+              שהאירוע יספיק לצאת לפני שהדפדפן עוזב את הדף.
      להוספת דף נוסף — הוסיפו רשומה למערך הזה בלבד. */
   var META_PIXEL_PAGES = [
     { path: '/pages/dikla-teler/present-of-gaps.html', id: '795788145571339' },
@@ -41,7 +45,19 @@
       /* בלי באנר: הקונה כבר אישר בדף המכירה. מי שסירב במפורש — לא נמדד */
       noBanner: true },
     /* דף המכירה של WD40 — אותו פיקסל, צפייה בלבד */
-    { path: '/pages/wd40/', id: '389818648052641' }
+    { path: '/pages/wd40/', id: '389818648052641' },
+    /* דף התודה של "סוד המטוטלת" (לימור אזולאי) — הפיקסל של לימור, אירוע רכישה.
+       אותה הגנה כמו ב-WD40: רק למי שהגיע מ-iCount, ופעם אחת לדפדפן.
+       חייב להופיע לפני '/pages/limor/' (הנתיב הזה לא מכיל אותו, אבל שומרים סדר). */
+    { path: '/pages/limor-thankyou', id: '977123618992822',
+      event: ['Purchase', { value: 297, currency: 'ILS', content_name: 'סוד המטוטלת' }],
+      eventGuard: { from: ['icount.co.il'], once: 'limor-purchase' },
+      noBanner: true },
+    /* דף המכירה של "סוד המטוטלת" — צפייה, ו-InitiateCheckout בלחיצה על
+       הכפתור שמוביל לתשלום ב-iCount */
+    { path: '/pages/limor/', id: '977123618992822',
+      clickEvent: { selector: 'a[href*="icount.co.il"]',
+        event: ['InitiateCheckout', { value: 297, currency: 'ILS', content_name: 'סוד המטוטלת' }] } }
   ];
 
   /* ---------- בדיקות סביבה ---------- */
@@ -151,6 +167,22 @@
       window.fbq('track', page.event[0], page.event[1]);
       markMetaEventSent(page);
     }
+    if (page.clickEvent) bindMetaClickEvent(page.clickEvent);
+  }
+
+  /* אירוע בלחיצה על קישור (clickEvent) — נרשם רק אחרי שהפיקסל נטען */
+  function bindMetaClickEvent(ce) {
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest(ce.selector) : null;
+      if (!a || typeof window.fbq !== 'function') return;
+      window.fbq('track', ce.event[0], ce.event[1]);
+      /* פתיחה בטאב חדש או לחיצה עם מקש — לא נוגעים בניווט */
+      if (a.target && a.target !== '_self') return;
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      var href = a.href;
+      setTimeout(function () { location.href = href; }, 300);
+    });
   }
 
   /* ---------- עיצוב הבאנר ---------- */
