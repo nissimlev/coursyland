@@ -107,21 +107,12 @@ section{padding:64px 0}
 /* SYLLABUS */
 .lessons{display:grid;gap:16px;margin-top:26px}
 .lesson{background:#fff;border-radius:var(--radius);padding:24px 22px;box-shadow:var(--shadow);border-top:5px solid var(--color-primary)}
-.lesson:nth-child(even){border-top-color:var(--color-sage)}
-.lesson .num{font-family:var(--font-heading);font-size:15px;color:var(--color-primary)}
-.lesson:nth-child(even) .num{color:var(--color-sage)}
-.lesson h3{margin:4px 0 10px}
+.lesson-head{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.lesson .ico{flex:0 0 60px;width:60px;height:60px;border-radius:18px;background:linear-gradient(135deg,var(--color-primary),var(--color-sage));display:flex;align-items:center;justify-content:center;box-shadow:0 8px 18px rgba(184,51,106,.22)}
+.lesson .ico svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lesson .num{font-family:var(--font-heading);font-size:21px;color:var(--color-primary)}
+.lesson h3{font-size:25px;line-height:1.3;margin:0 0 10px}
 .lesson p{font-size:17px}
-.lesson .ex{margin-top:14px;padding-top:12px;border-top:1px dashed #EFD3DE;font-size:16px;color:var(--color-muted)}
-.lesson .ex strong{color:var(--color-dark)}
-.lesson.heart{background:var(--color-dark);color:#F1E9F5;border-top-color:#F4B6CB}
-.lesson.heart h3{color:#fff}
-.lesson.heart .num{color:#F4B6CB}
-.lesson.heart .ex{color:#E6DCEF;border-top-color:rgba(241,233,245,.3)}
-.lesson.heart .ex strong{color:#fff}
-.lists{list-style:none;counter-reset:l;display:grid;gap:6px;margin-top:12px;font-size:16px}
-.lists li{counter-increment:l;display:flex;gap:10px;align-items:baseline}
-.lists li::before{content:counter(l);flex:0 0 24px;height:24px;border-radius:50%;background:#F4B6CB;color:#2E2440;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
 
 /* SUPPORT MATERIALS */
 .bonus-grid{display:grid;gap:16px;margin-top:24px}
@@ -191,7 +182,7 @@ footer nav a:hover{color:#fff}
   .split{grid-template-columns:1fr 1fr;gap:50px}
   .brains{grid-template-columns:repeat(3,1fr)}
   .lessons{grid-template-columns:1fr 1fr}
-  .lesson.heart{grid-column:1/-1}
+  .lesson h3{font-size:27px}
   .bonus-grid,.fit{grid-template-columns:1fr 1fr}
   .about .split{grid-template-columns:5fr 7fr}
   .sticky{display:none}
@@ -290,57 +281,39 @@ footer nav a:hover{color:#fff}
     </div>
     <div class="lessons">
       <article class="lesson reveal">
-        <span class="num">שיעור 1</span>
+        <div class="lesson-head"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/><path d="M12 12l6-6"/></svg></span><span class="num">שיעור 1</span></div>
         <h3>למה המוח גורם לך להרגיש "לא מספיק"?</h3>
         <p>איך המוח הדפוסי-רגשי פועל, למה הוא מקשר בין אישור חיצוני לערך העצמי, ומה הדפוסים העיקריים: אשמה, קורבנות, ביקורת עצמית ודחייה.</p>
-        <p class="ex"><strong>התרגיל: מפת המניעים.</strong> 3 פעולות מהשבוע האחרון, ולכל אחת השאלה: עשיתי את זה מתוך אשמה ופחד, או מתוך רצון?</p>
       </article>
       <article class="lesson reveal">
-        <span class="num">שיעור 2</span>
+        <div class="lesson-head"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span class="num">שיעור 2</span></div>
         <h3>המוח ההגיוני: הפרדת עובדות מסרטים</h3>
         <p>איך לעבור מדרמה רגשית למוח ההגיוני, ולהפריד בין מה שקרה בפועל לבין הסיפור שהמוח מספר לך.</p>
-        <p class="ex"><strong>התרגיל: טבלת עובדה מול סיפור.</strong> טור אחד למה שהמצלמה ראתה, טור שני לסיפור. התוצאה: פחות עומס רגשי ופחות חרדת ביצוע.</p>
       </article>
       <article class="lesson reveal">
-        <span class="num">שיעור 3</span>
+        <div class="lesson-head"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="9" rx="5.5" ry="6.5"/><path d="M12 15.5V21M9 21h6M10 6.5a3 3 0 0 1 2.5-1.5"/></svg></span><span class="num">שיעור 3</span></div>
         <h3>"כמו שבפנים, ככה בחוץ": התכנות החדש</h3>
         <p>איך השינוי בחיווט הפנימי משנה את הדרך שבה את חווה את המציאות, את הנראות שלך ואת הנוכחות שלך בחוץ.</p>
-        <p class="ex"><strong>התרגיל: הטענת קובץ המידע החדש.</strong> ניסוח משפט זהות חדש, וקריאה שלו מול המראה בוקר וערב, 7 ימים.</p>
       </article>
       <article class="lesson reveal">
-        <span class="num">שיעור 4</span>
+        <div class="lesson-head"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21v-9"/><path d="M12 12c0-4 3-7 7-7 0 4-3 7-7 7z"/><path d="M12 14.5c0-3.2-2.6-5.8-6.2-5.8 0 3.4 2.6 5.8 6.2 5.8z"/></svg></span><span class="num">שיעור 4</span></div>
         <h3>למה זה טוב לקבל את עצמך כמו שאת</h3>
         <p>למה קבלה עצמית היא לא ויתור, אלא נקודת הזינוק לצמיחה. שחרור הפרפקציוניזם וההשוואה, דרך משל האצן.</p>
-        <p class="ex"><strong>התרגיל: הפסקת האש הפנימית.</strong> 5 דברים שאת נלחמת בהם כרגע, ולצד כל אחד: "כרגע זה מה שיש. תודה על כך. אני מקבלת את הנקודה הזו בדרך שלי, ומכאן אני צומחת".</p>
       </article>
-      <article class="lesson heart reveal">
-        <span class="num">שיעור 5 · לב השיטה</span>
+      <article class="lesson reveal">
+        <div class="lesson-head"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></span><span class="num">שיעור 5</span></div>
         <h3>להרגיש יפה, נחשקת ושווה מבפנים</h3>
         <p>איך לבנות תחושת ערך, משיכה וביטחון בנראות ובסטטוס שלך, מתוך חיבור לעצמך ולא מתוך תלות בפידבק או בזוגיות. כמו רזומה של 8 חלקים, שבכל אחד את כותבת עובדות חיוביות על עצמך.</p>
-        <div class="ex"><strong>התרגיל: 8 רשימות אני</strong>
-          <ol class="lists">
-            <li>זיכרון חיובי, מגיל מוקדם ועד גיל 13</li>
-            <li>מה משמח אותי</li>
-            <li>מי אני: קורות החיים שלך מגיל 0 ועד היום</li>
-            <li>יש בי</li>
-            <li>יש לי</li>
-            <li>הישגים: "אני השגתי..."</li>
-            <li>מה אני רוצה להשיג</li>
-            <li>מה אני אוהבת</li>
-          </ol>
-        </div>
       </article>
       <article class="lesson reveal">
-        <span class="num">שיעור 6</span>
+        <div class="lesson-head"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="num">שיעור 6</span></div>
         <h3>גבולות בריאים וחופש מדעות של אחרים</h3>
         <p>איך לשמור על העוגן הפנימי מול הסביבה, להציב גבולות במערכות יחסים, ולעבור מריצוי לרצון.</p>
-        <p class="ex"><strong>התרגיל: סינון הריצוי.</strong> לזהות מקום אחד השבוע שבו את פועלת מתוך "מה יחשבו עליי", ולהגיד בו "לא" אחד קטן, בלי התנצלות מופרזת.</p>
       </article>
       <article class="lesson reveal">
-        <span class="num">שיעור 7</span>
+        <div class="lesson-head"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></svg></span><span class="num">שיעור 7</span></div>
         <h3>התפתחות מתוך אהבה ומפת דרכים יומיומית</h3>
         <p>איך להציב יעדים מתוך רצון ולא מתוך צורך להוכיח, ואיך לשמור על מה שבנית גם בימים עמוסים.</p>
-        <p class="ex"><strong>התרגיל: צ'ק-אין יומי.</strong> שגרה קצרה של כמה דקות ביום: נשימה בבוקר, מעבר על 8 הרשימות, שאלת "האם זה נכון לי?" במהלך היום, והודיה בערב.</p>
       </article>
     </div>
   </div>
