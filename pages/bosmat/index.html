@@ -96,7 +96,7 @@ section{padding:64px 0}
 .tag-1{background:#E7B9A6;color:#3B241C}
 .tag-2{background:#D9C9A3;color:#3B241C}
 .tag-3{background:#B9CBB1;color:#24321F}
-.method-img{border-radius:var(--radius);margin-top:30px}
+.method-img{border-radius:var(--radius);margin-top:30px;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:50% 30%}
 
 /* SYLLABUS */
 .lessons{display:grid;gap:16px;margin-top:26px}
@@ -176,7 +176,8 @@ footer nav a:hover{color:#fff}
   h2{font-size:40px}
   .hero-grid{flex-direction:row-reverse;min-height:620px}
   .hero-img{flex:1 1 50%;aspect-ratio:auto}
-  .hero-text{flex:1 1 50%;display:flex;flex-direction:column;justify-content:center;padding:60px 56px;text-align:right}
+  .hero-text{flex:1 1 50%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:60px 56px;text-align:right}
+  .hero-text .btn{width:100%}
   .hero-text .btn{margin-right:0}
   .hero h1{font-size:58px}
   .hero .sub{font-size:22px}
