@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db.php';
-require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/reports.php';
 
 startSession();
 requireLogin();
@@ -38,6 +38,7 @@ $pendingCount = $db->query("SELECT COUNT(*) FROM reports WHERE sent_at IS NULL A
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="<?= csrfToken() ?>">
   <title>דוחות — CoursyLand Admin</title>
   <link rel="stylesheet" href="/dashboard/assets/style.css">
 </head>
@@ -48,6 +49,7 @@ $pendingCount = $db->query("SELECT COUNT(*) FROM reports WHERE sent_at IS NULL A
     <div class="topbar">
       <h2>דוחות רבעוניים</h2>
       <div class="topbar-actions">
+        <button class="btn btn-ghost btn-sm" onclick="checkMail(this)">בדוק חיבור מייל</button>
         <a href="generate.php" class="btn btn-outline btn-sm">+ הפק דוח</a>
         <?php if ($pendingCount > 0): ?>
           <button class="btn btn-primary btn-sm" onclick="sendAllPending()">שלח את כל הממתינים (<?= $pendingCount ?>)</button>
@@ -152,6 +154,7 @@ $pendingCount = $db->query("SELECT COUNT(*) FROM reports WHERE sent_at IS NULL A
                           </form>
                         <?php endif; ?>
                       <?php endif; ?>
+                      <?= deleteReportButton($r, '/dashboard/reports/list.php') ?>
                     </td>
                   </tr>
                 <?php endforeach; ?>
@@ -164,7 +167,7 @@ $pendingCount = $db->query("SELECT COUNT(*) FROM reports WHERE sent_at IS NULL A
   </div>
 </div>
 <div class="toast-container"></div>
-<script src="/dashboard/assets/script.js"></script>
+<script src="/dashboard/assets/script.js?v=2"></script>
 <script>
 // invoice received checkboxes
 document.querySelectorAll('.invoice-checkbox').forEach(cb => {
@@ -177,6 +180,18 @@ document.querySelectorAll('.invoice-checkbox').forEach(cb => {
         });
     });
 });
+
+async function checkMail(btn) {
+  btn.disabled = true;
+  const msgEl = document.getElementById('bulkMessage');
+  try {
+    const data = await (await fetch('/dashboard/api/mail_check.php')).json();
+    msgEl.innerHTML = `<div class="alert alert-${data.success ? 'success' : 'error'}">${data.message}</div>`;
+  } catch (e) {
+    msgEl.innerHTML = '<div class="alert alert-error">הבדיקה נכשלה.</div>';
+  }
+  btn.disabled = false;
+}
 
 async function sendAllPending() {
   if (!confirm('שלח את כל הדוחות הממתינים? פעולה זו תשלח מייל לכל הלקוחות.')) return;

@@ -8,15 +8,34 @@ requireLogin();
 
 $db = getDB();
 
-// סנכרון iCount אוטומטי — פעם אחת אחרי כל כניסה (הדגל נקבע ב-login.php)
-$autoSyncICount = !empty($_SESSION['icount_sync_pending']);
-unset($_SESSION['icount_sync_pending']);
-
 // ===== פילטר =====
-$filterMode  = $_GET['filter']  ?? 'month';
-$filterYear  = (int)($_GET['year']    ?? date('Y'));
-$filterMonth = (int)($_GET['month']   ?? date('n'));
-$filterQ     = (int)($_GET['quarter'] ?? (int)ceil(date('n') / 3));
+$hebrewMonths = ['','ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+$thisYear  = (int)date('Y');
+$thisMonth = (int)date('n');
+
+$filterMode  = in_array($_GET['filter'] ?? '', ['month', 'quarter', 'year'], true) ? $_GET['filter'] : 'month';
+$filterYear  = (int)($_GET['year'] ?? $thisYear);
+$filterMonth = min(12, max(1, (int)($_GET['month'] ?? $thisMonth)));
+$filterQ     = min(4, max(1, (int)($_GET['quarter'] ?? (int)ceil($thisMonth / 3))));
+
+/** החודש האחרון בטווח שיש בו מכירות, כ-[שנה, חודש], או null */
+function lastSaleMonth(PDO $db, string $from, string $to): ?array {
+    $stmt = $db->prepare("SELECT MAX(purchase_date) FROM purchases WHERE purchase_date BETWEEN ? AND ?");
+    $stmt->execute([$from . ' 00:00:00', $to . ' 23:59:59']);
+    $max = $stmt->fetchColumn();
+    return $max ? [(int)date('Y', strtotime($max)), (int)date('n', strtotime($max))] : null;
+}
+
+// כניסה רגילה, בלי תקופה שנבחרה: אם עוד אין מכירות החודש, נפתחים על החודש
+// האחרון שיש בו מכירות — אחרת בתחילת כל חודש הכל נראה כמו תקלה של אפסים.
+$jumpedFrom = '';
+if (!isset($_GET['filter'])) {
+    $last = lastSaleMonth($db, '2000-01-01', date('Y-m-t'));
+    if ($last && $last !== [$thisYear, $thisMonth]) {
+        $jumpedFrom = $hebrewMonths[$thisMonth] . ' ' . $thisYear;
+        [$filterYear, $filterMonth] = $last;
+    }
+}
 
 switch ($filterMode) {
     case 'year':
@@ -34,7 +53,6 @@ switch ($filterMode) {
         $periodEnd   = date('Y-m-t',  mktime(0,0,0,$filterMonth,1,$filterYear));
 }
 
-$hebrewMonths = ['','ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 switch ($filterMode) {
     case 'year':    $periodLabel = "שנת {$filterYear}"; break;
     case 'quarter': $periodLabel = "Q{$filterQ} {$filterYear}"; break;
@@ -43,6 +61,30 @@ switch ($filterMode) {
 
 $ps = $periodStart . ' 00:00:00';
 $pe = $periodEnd   . ' 23:59:59';
+
+// ===== מעבר בין תקופות =====
+// מעבר חודש ← רבעון ← שנה נשאר סביב אותה תקופה. כשיורדים לתקופה קצרה יותר,
+// נוחתים על החודש האחרון בה שיש בו מכירות, ואם אין — על החודש הנוכחי או האחרון שלה.
+if ($filterMode === 'month') {
+    $anchorMonth = $filterMonth;
+} else {
+    $last   = lastSaleMonth($db, $periodStart, $periodEnd);
+    $today  = date('Y-m-d');
+    $anchorMonth = $last ? $last[1]
+        : (($today >= $periodStart && $today <= $periodEnd) ? $thisMonth : (int)date('n', strtotime($periodEnd)));
+}
+$anchorQ = $filterMode === 'quarter' ? $filterQ : (int)ceil($anchorMonth / 3);
+
+$stepUrl = function (int $dir) use ($filterMode, $filterYear, $filterMonth, $filterQ): string {
+    if ($filterMode === 'year') return '?filter=year&year=' . ($filterYear + $dir);
+    if ($filterMode === 'quarter') {
+        $i = $filterYear * 4 + $filterQ - 1 + $dir;
+        return '?filter=quarter&year=' . intdiv($i, 4) . '&quarter=' . ($i % 4 + 1);
+    }
+    $i = $filterYear * 12 + $filterMonth - 1 + $dir;
+    return '?filter=month&year=' . intdiv($i, 12) . '&month=' . ($i % 12 + 1);
+};
+$hasNext = $periodEnd < date('Y-m-d');
 
 // ===== נתונים =====
 $totalClients   = $db->query("SELECT COUNT(*) FROM clients")->fetchColumn();
@@ -124,7 +166,7 @@ $topCourses = $db->prepare("SELECT c.name AS course_name,cl.name AS client_name,
 $topCourses->execute([$ps,$pe]); $topCourses=$topCourses->fetchAll();
 
 $flash = getFlash();
-$years = range(date('Y'), 2024);
+$years = range($thisYear, min(2024, $filterYear));
 ?>
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
@@ -170,11 +212,17 @@ $years = range(date('Y'), 2024);
     .filter-mode-btns a.active { background: var(--purple); color: #fff; }
     .filter-mode-btns a:hover:not(.active) { background: var(--purple-light); }
     .db-filter label { font-size:.8rem; color:var(--gray-500); white-space:nowrap; flex-shrink:0; }
-    .db-filter select.form-control { padding:4px 8px; font-size:.8rem; height:auto; flex-shrink:0; }
+    .db-filter select.form-control { padding:4px 8px; font-size:.8rem; height:auto; flex-shrink:0; width:auto; }
     .period-badge {
-      margin-right: auto; background: var(--purple-light);
+      background: var(--purple-light); white-space:nowrap;
       color: var(--purple); font-size:.8rem; font-weight:600;
       padding: 4px 12px; border-radius:20px;
+    }
+
+    .period-nav { margin-right:auto; display:flex; align-items:center; gap:6px; }
+    .period-nav a {
+      width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+      background:var(--purple-light); color:var(--purple); font-weight:700; text-decoration:none;
     }
 
     /* כרטיסי סיכום — שורה אופקית */
@@ -235,15 +283,27 @@ $years = range(date('Y'), 2024);
       border-radius:8px; padding:7px 14px; font-size:.82rem; display:flex; align-items:center; gap:8px;
     }
     .db-alert a { color:var(--purple); font-weight:600; }
+
+    /* חלון צר — גלילה במקום חיתוך של הכרטיסים */
+    @media (max-width: 1280px) {
+      html, body { height:auto; overflow:auto; }
+      .main-content, .db-body { height:auto; overflow:visible; }
+      .db-filter { flex-wrap:wrap; }
+      .db-stats { grid-template-columns: repeat(3,1fr); }
+      .db-main { grid-template-columns:1fr; }
+      .db-chart .chart-wrap { flex:none; height:260px; }
+    }
+    @media (max-width: 600px) { .db-stats { grid-template-columns: repeat(2,1fr); } }
   </style>
 </head>
-<body>
+<body data-autosync>
 <div class="layout">
   <?php require_once __DIR__ . '/includes/layout.php'; renderSidebar('dashboard'); ?>
   <div class="main-content">
     <div class="topbar">
       <h2>דשבורד</h2>
       <div class="topbar-actions">
+        <?= syncStatusHtml($db) ?>
         <?php if ($pendingReports > 0): ?>
           <a href="/dashboard/reports/list.php?pending=1" class="btn btn-primary btn-sm">🔔 <?= $pendingReports ?> ממתינים</a>
         <?php endif; ?>
@@ -263,12 +323,19 @@ $years = range(date('Y'), 2024);
         </div>
       <?php endif; ?>
 
+      <?php if ($jumpedFrom): ?>
+        <div class="alert alert-info" style="flex-shrink:0;margin:0;">
+          עדיין אין מכירות ב<?= escape($jumpedFrom) ?>. מוצג החודש האחרון עם מכירות: <?= escape($periodLabel) ?>.
+          <a href="?filter=month&year=<?= $thisYear ?>&month=<?= $thisMonth ?>">עבור לחודש הנוכחי</a>
+        </div>
+      <?php endif; ?>
+
       <!-- פילטר -->
       <form method="GET" id="filterForm">
         <div class="db-filter">
           <div class="filter-mode-btns">
-            <a href="?filter=month&year=<?= $filterYear ?>&month=<?= $filterMonth ?>"  class="<?= $filterMode==='month'   ? 'active':'' ?>">חודש</a>
-            <a href="?filter=quarter&year=<?= $filterYear ?>&quarter=<?= $filterQ ?>" class="<?= $filterMode==='quarter' ? 'active':'' ?>">רבעון</a>
+            <a href="?filter=month&year=<?= $filterYear ?>&month=<?= $anchorMonth ?>"  class="<?= $filterMode==='month'   ? 'active':'' ?>">חודש</a>
+            <a href="?filter=quarter&year=<?= $filterYear ?>&quarter=<?= $anchorQ ?>" class="<?= $filterMode==='quarter' ? 'active':'' ?>">רבעון</a>
             <a href="?filter=year&year=<?= $filterYear ?>"                             class="<?= $filterMode==='year'    ? 'active':'' ?>">שנה</a>
           </div>
           <label>שנה:</label>
@@ -294,7 +361,11 @@ $years = range(date('Y'), 2024);
             </select>
           <?php endif; ?>
           <input type="hidden" name="filter" value="<?= escape($filterMode) ?>">
-          <span class="period-badge">📅 <?= escape($periodLabel) ?></span>
+          <div class="period-nav">
+            <a href="<?= $stepUrl(-1) ?>" title="תקופה קודמת" aria-label="תקופה קודמת">→</a>
+            <span class="period-badge">📅 <?= escape($periodLabel) ?></span>
+            <?php if ($hasNext): ?><a href="<?= $stepUrl(1) ?>" title="תקופה הבאה" aria-label="תקופה הבאה">←</a><?php endif; ?>
+          </div>
         </div>
       </form>
 
@@ -393,31 +464,10 @@ $years = range(date('Y'), 2024);
   </div>
 </div>
 <div class="toast-container"></div>
-<script src="/dashboard/assets/script.js"></script>
-<?php if ($autoSyncICount): ?>
-<script>
-(async () => {
-  showToast('מסנכרן נתונים מ-iCount...', 'info');
-  try {
-    const res  = await fetch('/dashboard/api/icount_sync.php');
-    const data = await res.json();
-    const inserted = data.data ? data.data.inserted : 0;
-    if (!data.success) {
-      showToast(data.message, 'error');
-    } else if (inserted > 0) {
-      showToast(`נוספו ${inserted} רכישות חדשות מ-iCount. מרענן...`, 'success');
-      setTimeout(() => location.reload(), 2000);
-    } else {
-      showToast('iCount מסונכרן — אין רכישות חדשות.', 'success');
-    }
-  } catch (e) {
-    showToast('הסנכרון האוטומטי עם iCount נכשל. אפשר לסנכרן ידנית מדף המכירות.', 'error');
-  }
-})();
-</script>
-<?php endif; ?>
+<script src="/dashboard/assets/script.js?v=2"></script>
 <?php if ($hasChartData): ?>
 <script>
+if (window.Chart) {
 const ctx = document.getElementById('salesChart').getContext('2d');
 const gradient = ctx.createLinearGradient(0,0,0,200);
 gradient.addColorStop(0,'rgba(124,58,237,0.2)');
@@ -464,6 +514,7 @@ new Chart(ctx,{
     }
   }
 });
+}
 </script>
 <?php endif; ?>
 </body>

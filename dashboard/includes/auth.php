@@ -7,8 +7,8 @@ function sendSecurityHeaders(): void {
     header('X-XSS-Protection: 1; mode=block');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
-    // Content Security Policy — מאפשר רק משאבים מהדומיין עצמו
-    header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'");
+    // Content Security Policy — רק משאבים מהדומיין עצמו, פלוס Chart.js לגרף (כתובת מדויקת)
+    header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js; img-src 'self' data:; connect-src 'self'");
 }
 
 function startSession(): void {

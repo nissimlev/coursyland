@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db.php';
-require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/reports.php';
 
 startSession();
 requireLogin();
@@ -30,6 +30,7 @@ $flash = getFlash();
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="<?= csrfToken() ?>">
   <title><?= escape($client['name']) ?> — CoursyLand Admin</title>
   <link rel="stylesheet" href="/dashboard/assets/style.css">
 </head>
@@ -41,6 +42,7 @@ $flash = getFlash();
       <h2><?= escape($client['name']) ?></h2>
       <div class="topbar-actions">
         <a href="list.php" class="btn btn-ghost btn-sm">← רשימת לקוחות</a>
+        <a href="/dashboard/sales/summary.php?client_id=<?= $id ?>" class="btn btn-outline btn-sm">הצג מכירות</a>
         <a href="edit.php?id=<?= $id ?>" class="btn btn-outline btn-sm">עריכה</a>
       </div>
     </div>
@@ -223,6 +225,7 @@ $flash = getFlash();
                     </td>
                     <td>
                       <a href="/dashboard/reports/view.php?id=<?= $r['id'] ?>" class="btn btn-ghost btn-sm">צפייה</a>
+                      <?= deleteReportButton($r, "/dashboard/clients/view.php?id={$id}") ?>
                     </td>
                   </tr>
                 <?php endforeach; ?>
@@ -261,7 +264,7 @@ $flash = getFlash();
 </div>
 
 <div class="toast-container"></div>
-<script src="/dashboard/assets/script.js"></script>
+<script src="/dashboard/assets/script.js?v=2"></script>
 <script>
 // invoice checkboxes
 document.querySelectorAll('.invoice-checkbox').forEach(cb => {

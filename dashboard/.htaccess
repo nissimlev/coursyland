@@ -10,6 +10,7 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteRule ^includes/ - [F,L]
+    RewriteRule ^reports_pdf/ - [F,L]
 </IfModule>
 
 # מניעת directory listing

@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/functions.php';
-require_once __DIR__ . '/../includes/pdf.php';
+require_once __DIR__ . '/../includes/reports.php';
 
 startSession();
 requireLogin();
@@ -31,86 +31,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $year          = (int)($_POST['year'] ?? date('Y'));
     $quarterNumber = (int)($_POST['quarter_number'] ?? 1);
 
-    // חשב עמלה לפי סוג הלקוח (תמיד אוטומטי)
-    $clientTypeStmt = $db->prepare("SELECT subscription_type FROM clients WHERE id=?");
-    $clientTypeStmt->execute([$clientId]);
-    $clientType = $clientTypeStmt->fetchColumn();
-    $commRate = subscriptionCommissionRate($clientType ?: 'authorized');
-
     if (!$clientId)      $errors[] = 'בחר לקוח.';
     if ($year < 2020)    $errors[] = 'שנה לא תקינה.';
     if ($quarterNumber < 1 || $quarterNumber > 4) $errors[] = 'בחר רבעון תקין.';
 
     if (empty($errors)) {
-        $client = $db->prepare("SELECT * FROM clients WHERE id=?");
-        $client->execute([$clientId]);
-        $client = $client->fetch();
+        $stmt = $db->prepare("SELECT * FROM clients WHERE id=?");
+        $stmt->execute([$clientId]);
+        $client = $stmt->fetch();
 
-        $dates  = quarterDates($year, $quarterNumber);
-        $quarter = "{$year}-Q{$quarterNumber}";
-
-        // בדוק אם דוח קיים
-        $existingStmt = $db->prepare("SELECT id FROM reports WHERE client_id=? AND quarter=?");
-        $existingStmt->execute([$clientId, $quarter]);
-        $existing = $existingStmt->fetch();
-
-        // שלוף רכישות לתקופה
-        $purchasesStmt = $db->prepare("
-            SELECT p.*, c.name AS course_name
-            FROM purchases p
-            JOIN courses c ON p.course_id = c.id
-            WHERE c.client_id=?
-              AND p.purchase_date BETWEEN ? AND ?
-            ORDER BY p.purchase_date ASC
-        ");
-        $purchasesStmt->execute([$clientId, $dates['start'] . ' 00:00:00', $dates['end'] . ' 23:59:59']);
-        $purchases = $purchasesStmt->fetchAll();
-
-        $totalSales  = count($purchases);
-        $totalAmount = array_sum(array_column($purchases, 'amount'));
-        $commAmount  = round($totalAmount * $commRate / 100, 2);
-        $netAmount   = round($totalAmount - $commAmount, 2);
-
-        // סיכום לפי קורסים
-        $courseBreakdowns = [];
-        foreach ($purchases as $p) {
-            $cn = $p['course_name'];
-            if (!isset($courseBreakdowns[$cn])) {
-                $courseBreakdowns[$cn] = ['course_name' => $cn, 'count' => 0, 'total' => 0];
-            }
-            $courseBreakdowns[$cn]['count']++;
-            $courseBreakdowns[$cn]['total'] += $p['amount'];
-        }
-        $courseBreakdowns = array_values($courseBreakdowns);
-
-        // שמור / עדכן דוח
-        if ($existing) {
-            $stmt = $db->prepare("UPDATE reports SET total_sales=?, total_amount=?, commission_rate=?, commission_amount=?, net_amount=?, period_start=?, period_end=? WHERE id=?");
-            $stmt->execute([$totalSales, $totalAmount, $commRate, $commAmount, $netAmount, $dates['start'], $dates['end'], $existing['id']]);
-            $reportId = $existing['id'];
-        } else {
-            $stmt = $db->prepare("INSERT INTO reports (client_id, quarter, year, quarter_number, period_start, period_end, total_sales, total_amount, commission_rate, commission_amount, net_amount) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
-            $stmt->execute([$clientId, $quarter, $year, $quarterNumber, $dates['start'], $dates['end'], $totalSales, $totalAmount, $commRate, $commAmount, $netAmount]);
-            $reportId = $db->lastInsertId();
-        }
-
-        // הפק PDF
-        $reportRow = $db->prepare("SELECT * FROM reports WHERE id=?");
-        $reportRow->execute([$reportId]);
-        $reportRow = $reportRow->fetch();
-
+        // העמלה מחושבת תמיד לפי סוג הלקוח, לא לפי מה שנשלח מהטופס
         try {
-            $pdfPath = generateReportPDF($reportRow, $client, $courseBreakdowns, $purchases);
-            $db->prepare("UPDATE reports SET pdf_path=? WHERE id=?")->execute([$pdfPath, $reportId]);
-            flashMessage('success', "הדוח הופק בהצלחה: {$quarter}");
+            if (!$client) throw new RuntimeException('הלקוח לא נמצא.');
+            $reportId = generateQuarterReport($db, $client, $year, $quarterNumber);
+            flashMessage('success', 'הדוח הופק בהצלחה: ' . quarterKey($year, $quarterNumber));
             redirect("/dashboard/reports/view.php?id={$reportId}");
         } catch (Exception $e) {
-            $errors[] = 'שגיאה בהפקת PDF: ' . $e->getMessage();
+            $errors[] = 'שגיאה בהפקת הדוח: ' . $e->getMessage();
         }
     }
 }
 
 $currentQ = currentQuarter();
+$lastQ    = lastEndedQuarter();
 ?>
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
@@ -134,6 +77,34 @@ $currentQ = currentQuarter();
       <?php endforeach; ?>
 
       <div class="card" style="max-width:540px;">
+        <div class="card-header"><h3>לכל הלקוחות</h3></div>
+        <p class="text-muted text-small mb-2">הדוחות מופקים לבד בתחילת כל רבעון. כאן אפשר להפיק ידנית. דוח שכבר נשלח או שולם לא ישתנה.</p>
+        <form method="POST" action="/dashboard/api/generate_all_reports.php">
+          <input type="hidden" name="csrf_token" value="<?= csrfToken() ?>">
+          <div class="form-row">
+            <div class="form-group">
+              <label>שנה</label>
+              <select name="year" class="form-control">
+                <?php for ($y = (int)date('Y'); $y >= 2023; $y--): ?>
+                  <option value="<?= $y ?>" <?= $y === $lastQ['year'] ? 'selected' : '' ?>><?= $y ?></option>
+                <?php endfor; ?>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>רבעון</label>
+              <select name="quarter_number" class="form-control">
+                <?php for ($q = 1; $q <= 4; $q++): ?>
+                  <option value="<?= $q ?>" <?= $q === $lastQ['quarter'] ? 'selected' : '' ?>>Q<?= $q ?> (<?= ['', 'ינואר–מרץ', 'אפריל–יוני', 'יולי–ספטמבר', 'אוקטובר–דצמבר'][$q] ?>)</option>
+                <?php endfor; ?>
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">הפק לכל הלקוחות</button>
+        </form>
+      </div>
+
+      <div class="card" style="max-width:540px;">
+        <div class="card-header"><h3>ללקוח אחד</h3></div>
         <form method="POST">
           <input type="hidden" name="csrf_token" value="<?= csrfToken() ?>">
           <div class="form-group">
@@ -180,7 +151,7 @@ $currentQ = currentQuarter();
     </div>
   </div>
 </div>
-<script src="/dashboard/assets/script.js"></script>
+<script src="/dashboard/assets/script.js?v=2"></script>
 <script>
 // עדכון אוטומטי של עמלה לפי סוג לקוח
 const clientRates = <?= json_encode($clientTypes) ?>;

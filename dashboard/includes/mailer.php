@@ -48,6 +48,35 @@ function sendReportEmail(string $toEmail, string $toName, string $subject, strin
     }
 }
 
+/** האם אפשר להתחבר ל-Brevo עם הפרטים שבשרת. לא שולח כלום ולא חושף את הפרטים. */
+function checkMailConnection(): array {
+    $missing = [];
+    if (trim((string)BREVO_SMTP_LOGIN) === '') $missing[] = 'BREVO_SMTP_LOGIN';
+    if (trim((string)BREVO_SMTP_KEY) === '')   $missing[] = 'BREVO_SMTP_KEY';
+    if (trim((string)GMAIL_USER) === '')       $missing[] = 'GMAIL_USER (כתובת השולח)';
+    if ($missing) {
+        return ['success' => false, 'message' => 'המייל לא מוגדר בשרת. חסר: ' . implode(', ', $missing)];
+    }
+
+    $mail = new PHPMailer(true);
+    try {
+        $mail->isSMTP();
+        $mail->Host       = 'smtp-relay.brevo.com';
+        $mail->SMTPAuth   = true;
+        $mail->Username   = BREVO_SMTP_LOGIN;
+        $mail->Password   = BREVO_SMTP_KEY;
+        $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+        $mail->Port       = 587;
+        $mail->Timeout    = 15;
+        $mail->smtpConnect();
+        $mail->smtpClose();
+        return ['success' => true, 'message' => 'החיבור ל-Brevo תקין והפרטים התקבלו. לא נשלח מייל.'];
+    } catch (MailException $e) {
+        error_log('Mail check failed: ' . $mail->ErrorInfo);
+        return ['success' => false, 'message' => 'החיבור ל-Brevo נכשל. הפרטים בשרת שגויים או שהשירות לא זמין.'];
+    }
+}
+
 function buildReportEmailBody(array $report, array $client): string {
     $q      = $report['quarter'];
     $net    = '₪' . number_format((float)$report['net_amount'], 2, '.', ',');

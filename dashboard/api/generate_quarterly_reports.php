@@ -1,89 +1,34 @@
 <?php
-// Cron: 0 0 1 1,4,7,10 * php /path/to/dashboard/api/generate_quarterly_reports.php
-// מפיק דוחות לכל הלקוחות בתחילת כל רבעון עבור הרבעון שהסתיים
+// הפקת דוחות אוטומטית לכל הלקוחות עבור הרבעון האחרון שהסתיים. Cron בלבד.
+// Cron: 0 4 1-7 1,4,7,10 * /usr/bin/php <public_html>/dashboard/api/generate_quarterly_reports.php
+//
+// רץ בבוקר שאחרי סוף הרבעון, כדי לכלול את מכירות היום האחרון. הימים 2-7 הם
+// ניסיון חוזר למקרה שהסנכרון נכשל; דוח שכבר הופק לא מופק שוב.
+// הפקה בלבד — לא שולח מייל ללקוחות.
 
-define('CLI_RUN', php_sapi_name() === 'cli');
-
-require_once __DIR__ . '/../includes/db.php';
-require_once __DIR__ . '/../includes/functions.php';
-require_once __DIR__ . '/../includes/pdf.php';
-
-$db = getDB();
-
-// קבע את הרבעון שהסתיים
-$month = (int)date('n');
-$year  = (int)date('Y');
-
-// הרבעון שהסתיים (הרצה ב-1 לינואר/אפריל/יולי/אוקטובר)
-$prevQuarterMap = [1 => 4, 4 => 1, 7 => 2, 10 => 3];
-$quarterNumber  = $prevQuarterMap[$month] ?? null;
-$reportYear     = ($month === 1) ? $year - 1 : $year;
-
-if (!$quarterNumber) {
-    $msg = "לא ניתן לקבוע רבעון לחודש $month. הרץ ב-1 לינואר/אפריל/יולי/אוקטובר.";
-    if (CLI_RUN) { echo $msg . PHP_EOL; exit(1); }
-    die($msg);
+if (php_sapi_name() !== 'cli') {
+    http_response_code(403);
+    exit('CLI only');
 }
 
-$quarter = "{$reportYear}-Q{$quarterNumber}";
-$dates   = quarterDates($reportYear, $quarterNumber);
+require_once __DIR__ . '/../includes/icount.php';
+require_once __DIR__ . '/../includes/reports.php';
 
-$clients    = $db->query("SELECT * FROM clients")->fetchAll();
-$generated  = 0;
-$errors     = [];
-
-foreach ($clients as $client) {
-    try {
-        // בדוק אם כבר קיים
-        $existing = $db->prepare("SELECT id FROM reports WHERE client_id=? AND quarter=?");
-        $existing->execute([$client['id'], $quarter]);
-        if ($existing->fetch()) { continue; }
-
-        // שלוף רכישות
-        $purchasesStmt = $db->prepare("
-            SELECT p.*, c.name AS course_name
-            FROM purchases p JOIN courses c ON p.course_id = c.id
-            WHERE c.client_id=? AND p.purchase_date BETWEEN ? AND ?
-        ");
-        $purchasesStmt->execute([$client['id'], $dates['start'] . ' 00:00:00', $dates['end'] . ' 23:59:59']);
-        $purchases = $purchasesStmt->fetchAll();
-
-        if (empty($purchases)) continue; // לא מפיקים דוח ריק
-
-        $totalSales  = count($purchases);
-        $totalAmount = array_sum(array_column($purchases, 'amount'));
-        $commRate    = 5.00; // ברירת מחדל — ניתן לשנות לפי לקוח
-        $commAmount  = round($totalAmount * $commRate / 100, 2);
-        $netAmount   = round($totalAmount - $commAmount, 2);
-
-        $courseBreakdowns = [];
-        foreach ($purchases as $p) {
-            $cn = $p['course_name'];
-            if (!isset($courseBreakdowns[$cn])) $courseBreakdowns[$cn] = ['course_name' => $cn, 'count' => 0, 'total' => 0];
-            $courseBreakdowns[$cn]['count']++;
-            $courseBreakdowns[$cn]['total'] += $p['amount'];
-        }
-
-        $stmt = $db->prepare("INSERT INTO reports (client_id, quarter, year, quarter_number, period_start, period_end, total_sales, total_amount, commission_rate, commission_amount, net_amount) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
-        $stmt->execute([$client['id'], $quarter, $reportYear, $quarterNumber, $dates['start'], $dates['end'], $totalSales, $totalAmount, $commRate, $commAmount, $netAmount]);
-        $reportId = $db->lastInsertId();
-
-        $reportRow = $db->prepare("SELECT * FROM reports WHERE id=?")->execute([$reportId]) ? $db->query("SELECT * FROM reports WHERE id=$reportId")->fetch() : [];
-        $pdfPath   = generateReportPDF($reportRow, $client, array_values($courseBreakdowns), $purchases);
-        $db->prepare("UPDATE reports SET pdf_path=? WHERE id=?")->execute([$pdfPath, $reportId]);
-
-        $generated++;
-    } catch (Exception $e) {
-        $errors[] = "{$client['name']}: " . $e->getMessage();
-    }
+// קודם סנכרון מלא. נכשל? לא מפיקים דוח על נתונים חסרים — ננסה שוב מחר.
+try {
+    $sync = (new ICountClient())->syncAllCourses('getDB');
+    if (!empty($sync['errors'])) throw new RuntimeException(implode('; ', $sync['errors']));
+} catch (Throwable $e) {
+    echo 'הסנכרון נכשל, הדוחות לא הופקו: ' . $e->getMessage() . PHP_EOL;
+    exit(1);
 }
 
-$msg = "הופקו $generated דוחות ל-$quarter.";
-if ($errors) $msg .= ' שגיאות: ' . implode('; ', $errors);
+$db  = getDB();
+$now = date('Y-m-d H:i:s');
+setSetting($db, 'icount_last_sync', $now);
+setSetting($db, 'icount_last_full_sync', $now);
 
-if (CLI_RUN) {
-    echo $msg . PHP_EOL;
-} else {
-    header('Content-Type: application/json');
-    echo json_encode(['success' => empty($errors), 'message' => $msg]);
-}
+$last   = lastEndedQuarter();
+$result = generateAllReports($db, $last['year'], $last['quarter'], true);
+echo $result['message'] . PHP_EOL;
+exit($result['errors'] ? 1 : 0);

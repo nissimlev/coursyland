@@ -73,7 +73,7 @@ if (clientSelect && courseSelect) {
     const clientId = clientSelect.value;
     courseSelect.innerHTML = '<option value="">כל הקורסים</option>';
     if (!clientId) return;
-    const res = await fetch(`/admin/api/courses_by_client.php?client_id=${clientId}`);
+    const res = await fetch(`/dashboard/api/courses_by_client.php?client_id=${clientId}`);
     const courses = await res.json();
     courses.forEach(c => {
       const opt = document.createElement('option');
@@ -87,14 +87,38 @@ if (clientSelect && courseSelect) {
 // ===== PAID CHECKBOX (AJAX + CSRF) =====
 document.querySelectorAll('.paid-checkbox').forEach(cb => {
   cb.addEventListener('change', async () => {
+   try {
     const reportId = cb.dataset.reportId;
     const isPaid   = cb.checked ? 1 : 0;
-    const res = await fetch('/admin/api/mark_paid.php', {
+    const res = await fetch('/dashboard/api/mark_paid.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: `report_id=${reportId}&is_paid=${isPaid}&csrf_token=${encodeURIComponent(getCsrfToken())}`,
     });
     const data = await res.json();
     showToast(data.message, data.success ? 'success' : 'error');
+    if (!data.success) cb.checked = !cb.checked;
+   } catch (e) {
+    cb.checked = !cb.checked;
+    showToast('הסימון לא נשמר. נסה שוב.', 'error');
+   }
   });
 });
+
+// ===== סנכרון iCount מהיר בכל כניסה ורענון (<body data-autosync>) =====
+if (document.body.hasAttribute('data-autosync')) {
+  (async () => {
+    const status = document.getElementById('syncStatus');
+    const before = status ? status.textContent : '';
+    if (status) status.textContent = 'מתעדכן מ-iCount...';
+    try {
+      const data = await (await fetch('/dashboard/api/icount_sync.php?mode=recent')).json();
+      if (!data.success) throw new Error(data.message);
+      if (status) status.textContent = 'עודכן מ-iCount: ' + data.synced_at;
+      if (data.changed > 0) location.reload();
+    } catch (e) {
+      if (status) status.textContent = before;
+      showToast('העדכון מ-iCount נכשל. מוצגים הנתונים האחרונים שנשמרו.', 'error');
+    }
+  })();
+}

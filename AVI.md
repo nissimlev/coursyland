@@ -14,7 +14,7 @@
 | חלק | כתובת | טכנולוגיה |
 |---|---|---|
 | **האתר הציבורי** | `coursyland.com` | HTML סטטי, ללא build |
-| **הדשבורד** | `admin.coursyland.com` | PHP 8 + MySQL |
+| **הדשבורד** | `coursyland.com/dashboard/` | PHP 8 + MySQL |
 | **כלי הניהול** | `coursyland.com/admintools/` | HTML + fetch לדשבורד |
 
 **עיקרון מרכזי:** האתר הציבורי הוא HTML סטטי בלבד. אין framework, אין build
@@ -107,7 +107,7 @@ curl -s -o /dev/null -w "%{http_code}\n" https://coursyland.com/<הנתיב>
 
 ## 6. הדשבורד — `dashboard/`
 
-PHP + MySQL ב-`admin.coursyland.com`. מנהל לקוחות, קורסים, מכירות ודוחות.
+PHP + MySQL ב-`coursyland.com/dashboard/` (`admin.coursyland.com` לא קיים). מנהל לקוחות, קורסים, מכירות ודוחות.
 משולב עם **iCount** (חשבוניות) ו-**Brevo SMTP** (מיילים, ראה §8 על טופס לידים), ומייצר PDF עם mpdf.
 
 ### 🔴 חוק קשיח: לא נוגעים ב-`dashboard/config.php`
@@ -139,10 +139,36 @@ PHP + MySQL ב-`admin.coursyland.com`. מנהל לקוחות, קורסים, מכ
 ועמד בטל נסגר ע"י MySQL ("2006 MySQL server has gone away"). לכן
 `syncAllCourses()` מקבלת `getDB` כ-callable ומתחברת רק אחרי המשיכה.
 
-**סנכרון אוטומטי:** אחרי כל לוגין, `index.php` מריץ ברקע את
-`api/icount_sync.php` פעם אחת (דגל `icount_sync_pending` ב-session מ-`login.php`)
-ומציג toast. הפקת דוח **לא** מסנכרנת — היא קוראת רק את טבלת `purchases`.
-הסנכרון מושך את כל ההיסטוריה (שנה-שנה מ-`SYNC_FIRST_YEAR`=2020, כל הקורסים כולל לא פעילים; כפילויות נחסמות ב-`INSERT IGNORE`), והסכום נלקח מ-iCount (`totalwithvat`), לא ממחיר הקורס.
+**סנכרון אוטומטי:** דפים עם `<body data-autosync>` (דשבורד, מכירות, סיכום לפי
+לקוח) קוראים בכל טעינה ל-`api/icount_sync.php?mode=recent`, שמושך 31 ימים אחורה,
+לא יותר מפעם ב-30 שניות. סנכרון מלא (מ-`SYNC_FIRST_YEAR`=2020) רץ ב-Cron יומי,
+ומכפתור "סנכרן מ-iCount". אם הסנכרון המלא לא רץ 36 שעות, הכניסה לדשבורד משלימה אותו.
+הסכום נלקח מ-iCount (`totalwithvat`), לא ממחיר הקורס. עסקה עם `is_cancelled` נמחקת
+מ-`purchases`, וזיכוי (`refund`) שמקושר ב-`based_on` לעסקה אחת מופחת ממנה.
+
+**נספרות רק מכירות מדפי תשלום שהוגדרו לקורס בדשבורד. זה מכוון** (אישור של ניסים,
+ינואר 2027): בחשבון iCount יש הרבה מכירות שלא שייכות לקורסילנד. "מזהים לא תואמים"
+באבחון של הסנכרון אינם תקלה.
+
+### דוחות רבעוניים
+
+כל הלוגיקה ב-`includes/reports.php` (הפקה ידנית, "הפק לכולם" ו-Cron). דוח לכל לקוח,
+גם בלי מכירות, בעמלה לפי סוג העוסק. ההפקה אוטומטית וללא אישור, **אבל לא שולחת מייל**.
+דוח שנשלח או שולם לא מתעדכן בהפקה קבוצתית. דוח שנמחק נרשם ב-`settings`
+(`report_deleted_<לקוח>_<רבעון>`) כדי שה-Cron לא יפיק אותו שוב.
+
+### Cron ב-Hostinger (חשבון `u269759457`)
+
+| מתי (שעון השרת) | מה |
+|---|---|
+| `0 3 * * *` | `api/icount_sync.php` |
+| `0 4 1-7 1,4,7,10 *` | `api/generate_quarterly_reports.php` (ימים 2-7 = ניסיון חוזר) |
+
+הפקודה: `/usr/bin/php /home/u269759457/domains/coursyland.com/public_html/dashboard/api/<קובץ>`.
+**מלכודת שהייתה:** עד ינואר 2027 שתי המשימות הצביעו על `public_html/admin/...` שלא
+קיים, ונכשלו בשקט. בדיקה: פלט ה-Cron ב-Hostinger.
+
+**`assets/script.js` מוגש דרך Cloudflare לשבוע.** שינוי בו מחייב להעלות את `?v=` בכל דפי הדשבורד.
 
 **אל תחזיר את `config.php` למעקב git.** בדיקת בריאות: `/dashboard/` אמור
 להחזיר 302 (הפניה ללוגין). 500 = תקלה אמיתית, לא הבאג ההיסטורי.

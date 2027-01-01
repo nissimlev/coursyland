@@ -110,6 +110,6 @@ $clients = $stmt->fetchAll();
   </div>
 </div>
 <div class="toast-container"></div>
-<script src="/dashboard/assets/script.js"></script>
+<script src="/dashboard/assets/script.js?v=2"></script>
 </body>
 </html>

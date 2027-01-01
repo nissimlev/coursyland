@@ -90,6 +90,9 @@ function buildReportHTML(array $report, array $client, array $courseBreakdowns, 
         );
     }
 
+    if ($coursesRows === '')   $coursesRows   = '<tr><td colspan="3">לא היו מכירות בתקופה זו</td></tr>';
+    if ($purchasesRows === '') $purchasesRows = '<tr><td colspan="3">לא היו מכירות בתקופה זו</td></tr>';
+
     $totalAmount    = number_format((float)$report['total_amount'],    2, '.', ',');
     $commAmount     = number_format((float)$report['commission_amount'], 2, '.', ',');
     $netAmount      = number_format((float)$report['net_amount'],      2, '.', ',');

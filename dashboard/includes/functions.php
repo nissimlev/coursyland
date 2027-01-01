@@ -90,3 +90,26 @@ function verifyCsrf(): void {
         die('בקשה לא חוקית.');
     }
 }
+
+// ===== הגדרות ומצב מערכת (טבלת settings) =====
+function getSetting(PDO $db, string $key): ?string {
+    $stmt = $db->prepare("SELECT value FROM settings WHERE key_name=?");
+    $stmt->execute([$key]);
+    $v = $stmt->fetchColumn();
+    return $v === false ? null : $v;
+}
+
+function setSetting(PDO $db, string $key, string $value): void {
+    $db->prepare("REPLACE INTO settings (key_name, value) VALUES (?, ?)")->execute([$key, $value]);
+}
+
+function deleteSetting(PDO $db, string $key): void {
+    $db->prepare("DELETE FROM settings WHERE key_name=?")->execute([$key]);
+}
+
+/** "עודכן מ-iCount: 01/01/2027 16:40" — כולל ה-id שהסקריפט מעדכן אחרי סנכרון */
+function syncStatusHtml(PDO $db): string {
+    $at = getSetting($db, 'icount_last_sync');
+    return '<span id="syncStatus" class="text-muted text-small">עודכן מ-iCount: '
+        . ($at ? formatDateTime($at) : 'עדיין לא') . '</span>';
+}

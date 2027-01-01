@@ -47,7 +47,6 @@ class ICountClient {
         $response = curl_exec($ch);
         $err      = curl_error($ch);
         $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         if ($err) throw new RuntimeException("iCount cURL error: $err");
         $data = json_decode($response, true);
@@ -88,18 +87,21 @@ class ICountClient {
     /** השנה הראשונה שממנה מושכים מכירות מ-iCount */
     private const SYNC_FIRST_YEAR = 2020;
 
+    /** כמה ימים אחורה מושך הסנכרון המהיר (בכל כניסה ורענון) */
+    private const RECENT_DAYS = 31;
+
     /**
      * כל המסמכים בטווח אחד, עם paging — ממשיכים כל עוד חוזר עמוד מלא,
      * בלי להסתמך על מונה הסה"כ של iCount. התקרה רק נגד לולאה אינסופית.
      */
-    private function fetchAllDocs(string $fromDate, string $toDate, array &$firstResponseKeys): array {
+    private function fetchAllDocs(string $fromDate, string $toDate, array &$firstResponseKeys, string $doctype = 'invrec'): array {
         $pageSize = 100;
         $maxPages = 500; // 50,000 מסמכים לשנה
         $offset   = 0;
         $docs     = [];
         $lastBatchKey = null;
         for ($page = 0; $page < $maxPages; $page++) {
-            $data = $this->searchDocs($fromDate, $toDate, 'invrec', $offset);
+            $data = $this->searchDocs($fromDate, $toDate, $doctype, $offset);
             if (!$firstResponseKeys) $firstResponseKeys = array_keys($data);
             $batch = $data['results_list'] ?? [];
             if (empty($batch)) break;
@@ -116,43 +118,96 @@ class ICountClient {
         return $docs;
     }
 
+    /** דגל של iCount יכול להגיע כ-true, כ-1 או כ-"1" */
+    private static function flag(mixed $v): bool {
+        return in_array(strtolower(trim((string)(is_scalar($v) ? $v : ''))), ['1', 'true', 'yes'], true);
+    }
+
     /**
-     * סנכרון כל הקורסים
-     * iCount לא מחזיר payment_page_id בעסקאות — מזהים לפי שם/מייל הקונה
-     * רכישות שנוצרו דרך עמוד תשלום מקושרות לפי course_id
+     * מספרי חשבוניות-קבלה (invrec) שמסמך זיכוי מבוסס עליהן.
+     * עובר על based_on לעומק, כי המבנה שלו לא קבוע (מסמך אחד או רשימה).
+     */
+    private static function basedOnInvrecs(mixed $node): array {
+        if (!is_array($node)) return [];
+        $found = [];
+        if (($node['doctype'] ?? null) === 'invrec' && !empty($node['docnum'])) {
+            $found[] = (string)$node['docnum'];
+        }
+        foreach ($node as $child) $found = array_merge($found, self::basedOnInvrecs($child));
+        return array_values(array_unique($found));
+    }
+
+    /**
+     * סנכרון כל הקורסים. נספרות רק מכירות מדפי תשלום שהוגדרו לקורס בדשבורד —
+     * זה מכוון: בחשבון ה-iCount יש גם מכירות שלא שייכות לקורסילנד.
+     *
+     * $recentOnly — רק RECENT_DAYS הימים האחרונים. מהיר, רץ בכל כניסה ורענון.
+     * בלי זה — כל ההיסטוריה, פעם ביום ב-Cron.
+     *
+     * ביטולים: עסקה שסומנה is_cancelled נמחקת מ-purchases, וזיכוי (refund)
+     * שמבוסס על עסקה מופחת מהסכום שלה. זיכוי תמיד מאוחר מהעסקה, ולכן גם
+     * הסנכרון המהיר רואה כל זיכוי של עסקה שנמצאת בטווח שלו.
      *
      * $connect נקרא רק אחרי המשיכה מ-iCount. המשיכה של כל ההיסטוריה ארוכה,
      * וחיבור שנפתח לפניה ועמד בטל נסגר ע"י MySQL ("server has gone away").
      */
-    public function syncAllCourses(callable $connect): array {
-        // כל ההיסטוריה, בלי מגבלת תקופה, בחלוקה לשנים — חיפוש אחד על טווח של
-        // שנים רבות עלול להיחסם או להיחתך ב-iCount. כפילויות לא נוצרות —
-        // INSERT IGNORE על icount_transaction_id — כך שמשיכה חוזרת של הכל בטוחה.
-        $firstYear = self::SYNC_FIRST_YEAR;
-        $lastYear  = (int)date('Y');
-        $fromDate  = "$firstYear-01-01";
-        $toDate    = date('Y-m-d');
+    public function syncAllCourses(callable $connect, bool $recentOnly = false): array {
+        $toDate = date('Y-m-d');
+
+        // היסטוריה מלאה מתחלקת לשנים — חיפוש אחד על טווח של שנים רבות עלול
+        // להיחסם או להיחתך ב-iCount. משיכה חוזרת בטוחה: המזהה ייחודי.
+        $ranges = [];
+        if ($recentOnly) {
+            $ranges[] = [date('Y-m-d', strtotime('-' . self::RECENT_DAYS . ' days')), $toDate];
+        } else {
+            $lastYear = (int)date('Y');
+            for ($year = $lastYear; $year >= self::SYNC_FIRST_YEAR; $year--) {
+                $ranges[] = ["$year-01-01", $year === $lastYear ? $toDate : "$year-12-31"];
+            }
+        }
+        $fromDate = end($ranges)[0];
 
         // משיכה מלאה יכולה לקחת יותר מ-30 השניות של ברירת המחדל
         @set_time_limit(300);
 
         $inserted = 0;
+        $updated  = 0;
+        $removed  = 0;
         $skipped  = 0;
         $errors   = [];
         $allDocs  = [];
+        $refunds  = [];
+        $refundsOk = true;
         $firstResponseKeys = [];
 
-        for ($year = $lastYear; $year >= $firstYear; $year--) {
-            $yearFrom = "$year-01-01";
-            $yearTo   = $year === $lastYear ? $toDate : "$year-12-31";
-            $allDocs  = array_merge($allDocs, $this->fetchAllDocs($yearFrom, $yearTo, $firstResponseKeys));
+        foreach ($ranges as [$from, $to]) {
+            $allDocs = array_merge($allDocs, $this->fetchAllDocs($from, $to, $firstResponseKeys));
+        }
+        try {
+            foreach ($ranges as [$from, $to]) {
+                $refunds = array_merge($refunds, $this->fetchAllDocs($from, $to, $firstResponseKeys, 'refund'));
+            }
+        } catch (RuntimeException $e) {
+            // בלי הזיכויים אסור לעדכן סכומים קיימים — זה היה מבטל זיכוי שכבר נרשם
+            $refundsOk = false;
+            $errors[]  = 'משיכת זיכויים נכשלה: ' . $e->getMessage();
+        }
+
+        $refundByDoc     = [];
+        $refundsUnlinked = 0;
+        foreach ($refunds as $r) {
+            if (self::flag($r['is_cancelled'] ?? null)) continue;
+            $targets = self::basedOnInvrecs($r['based_on'] ?? null);
+            // זיכוי על כמה עסקאות יחד — אי אפשר לדעת איך הסכום מתחלק
+            if (count($targets) !== 1) { $refundsUnlinked++; continue; }
+            $refundByDoc[$targets[0]] = ($refundByDoc[$targets[0]] ?? 0) + abs((float)($r['totalwithvat'] ?? 0));
         }
 
         $db = $connect();
 
         // כל הקורסים, גם לא פעילים — מכירות עבר של קורס שהושבת עדיין שייכות לדוחות
         $courses = $db->query("SELECT * FROM courses")->fetchAll(\PDO::FETCH_ASSOC);
-        if (empty($courses)) return ['inserted' => 0, 'skipped' => 0, 'errors' => ['אין קורסים']];
+        if (empty($courses)) return ['inserted' => 0, 'updated' => 0, 'removed' => 0, 'skipped' => 0, 'errors' => ['אין קורסים']];
 
         // בנה מפה של payment_page_id → course
         $courseByPageId = [];
@@ -162,7 +217,19 @@ class ICountClient {
 
         // מוני אבחון — כדי ש"0 רכישות" יגיד איפה העסקאות נפלו
         $noPageId         = 0;
+        $cancelled        = 0;
         $unmatchedPageIds = [];
+
+        $update = $refundsOk
+            ? 'ON DUPLICATE KEY UPDATE amount = VALUES(amount), buyer_email = VALUES(buyer_email)'
+            : 'ON DUPLICATE KEY UPDATE buyer_email = VALUES(buyer_email)';
+        $upsert = $db->prepare("
+            INSERT INTO purchases
+                (course_id, icount_transaction_id, buyer_name, buyer_email, amount, purchase_date)
+            VALUES (?, ?, ?, ?, ?, ?)
+            $update
+        ");
+        $delete = $db->prepare("DELETE FROM purchases WHERE icount_transaction_id = ?");
 
         // כנס כל עסקה לפי cc_page_id
         foreach ($allDocs as $tx) {
@@ -175,30 +242,44 @@ class ICountClient {
             // מצא את הקורס המתאים
             if (!isset($courseByPageId[$pageId])) { $unmatchedPageIds[(string)$pageId] = true; continue; }
 
+            $docnum = (string)($tx['docnum'] ?? '');
+            if ($docnum === '') continue;
+            $uniqueId = 'invrec_' . $docnum;
+
             $course = $courseByPageId[$pageId];
-            $amount = (float)($tx['totalwithvat'] ?? $tx['paid'] ?? 0);
+            $gross  = (float)($tx['totalwithvat'] ?? $tx['paid'] ?? 0);
+            $amount = round($gross - ($refundByDoc[$docnum] ?? 0), 2);
+
+            $isCancelled = self::flag($tx['is_cancelled'] ?? null);
+            if ($isCancelled || ($gross > 0 && $amount <= 0)) {
+                $cancelled++;
+                $delete->execute([$uniqueId]);
+                $removed += $delete->rowCount();
+                continue;
+            }
             if ($amount <= 0) continue;
 
-            $uniqueId   = 'invrec_' . ($tx['docnum'] ?? '');
             $buyerName  = $tx['client_name'] ?? '';
-            $buyerEmail = $tx['email'] ?? '';
+            $buyerEmail = $tx['client_email'] ?? $tx['email'] ?? '';
             $txDate     = $tx['dateissued'] ?? date('Y-m-d');
 
-            $stmt = $db->prepare("
-                INSERT IGNORE INTO purchases
-                    (course_id, icount_transaction_id, buyer_name, buyer_email, amount, purchase_date)
-                VALUES (?, ?, ?, ?, ?, ?)
-            ");
-            $stmt->execute([$course['id'], $uniqueId, $buyerName, $buyerEmail, $amount, $txDate]);
+            $upsert->execute([$course['id'], $uniqueId, $buyerName, $buyerEmail, $amount, $txDate]);
 
-            if ($stmt->rowCount() > 0) $inserted++;
-            else $skipped++;
+            // MySQL: 1 = נוספה, 2 = עודכנה, 0 = ללא שינוי
+            match ($upsert->rowCount()) {
+                1       => $inserted++,
+                2       => $updated++,
+                default => $skipped++,
+            };
         }
 
         $diagnostics = [
             'range'              => "$fromDate..$toDate",
             'docs_fetched'       => count($allDocs),
             'docs_no_page_id'    => $noPageId,
+            'cancelled'          => $cancelled,
+            'refunds_fetched'    => count($refunds),
+            'refunds_unlinked'   => $refundsUnlinked,
             'unmatched_page_ids' => array_slice(array_keys($unmatchedPageIds), 0, 10),
             'course_page_ids'    => array_map('strval', array_keys($courseByPageId)),
             // מבנה בלבד (שמות שדות), בלי ערכים — כדי לאתר איפה iCount שם את מזהה דף התשלום
@@ -206,6 +287,6 @@ class ICountClient {
             'doc_keys'           => $allDocs ? array_keys($allDocs[0]) : [],
         ];
 
-        return compact('inserted', 'skipped', 'errors', 'diagnostics');
+        return compact('inserted', 'updated', 'removed', 'skipped', 'errors', 'diagnostics');
     }
 }

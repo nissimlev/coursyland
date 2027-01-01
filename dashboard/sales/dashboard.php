@@ -51,13 +51,15 @@ $totalAmount = array_sum(array_column($purchases, 'amount'));
   <title>מכירות — CoursyLand Admin</title>
   <link rel="stylesheet" href="/dashboard/assets/style.css">
 </head>
-<body>
+<body data-autosync>
 <div class="layout">
   <?php require_once __DIR__ . '/../includes/layout.php'; renderSidebar('sales'); ?>
   <div class="main-content">
     <div class="topbar">
       <h2>דשבורד מכירות</h2>
       <div class="topbar-actions">
+        <?= syncStatusHtml($db) ?>
+        <a href="summary.php" class="btn btn-outline btn-sm">סיכום לפי לקוח</a>
         <button class="btn btn-primary btn-sm" onclick="syncICount()">⟳ סנכרן מ-iCount</button>
       </div>
     </div>
@@ -148,7 +150,7 @@ $totalAmount = array_sum(array_column($purchases, 'amount'));
   </div>
 </div>
 <div class="toast-container"></div>
-<script src="/dashboard/assets/script.js"></script>
+<script src="/dashboard/assets/script.js?v=2"></script>
 <script>
 async function syncICount() {
   const btn = document.querySelector('[onclick="syncICount()"]');
@@ -160,8 +162,8 @@ async function syncICount() {
     const res  = await fetch('/dashboard/api/icount_sync.php');
     const data = await res.json();
     msgEl.innerHTML = `<div class="alert alert-${data.success ? 'success' : 'error'}" data-auto-dismiss>${data.message}</div>`;
-    // רענון רק כשנוספו רכישות — אחרת הוא מוחק את הודעת האבחון לפני שאפשר לקרוא אותה
-    if (data.success && data.data && data.data.inserted > 0) setTimeout(() => location.reload(), 2000);
+    // רענון רק כשמשהו השתנה — אחרת הוא מוחק את הודעת האבחון לפני שאפשר לקרוא אותה
+    if (data.success && data.changed > 0) setTimeout(() => location.reload(), 2000);
   } catch(e) {
     msgEl.innerHTML = '<div class="alert alert-error">שגיאה בסנכרון.</div>';
   }

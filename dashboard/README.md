@@ -75,14 +75,14 @@ composer require mpdf/mpdf phpmailer/phpmailer
 
 **Hostinger Control Panel → Advanced → Cron Jobs**
 
-### סנכרון iCount (כל 6 שעות):
+### סנכרון iCount מלא (פעם ביום):
 ```
-0 */6 * * * php /home/u123456789/domains/admin.coursyland.com/public_html/admin/api/icount_sync.php
+0 3 * * * /usr/bin/php /home/u269759457/domains/coursyland.com/public_html/dashboard/api/icount_sync.php
 ```
 
 ### הפקת דוחות רבעוניים (תחילת כל רבעון):
 ```
-0 0 1 1,4,7,10 * php /home/u123456789/domains/admin.coursyland.com/public_html/admin/api/generate_quarterly_reports.php
+0 4 1-7 1,4,7,10 * /usr/bin/php /home/u269759457/domains/coursyland.com/public_html/dashboard/api/generate_quarterly_reports.php
 ```
 
 ---

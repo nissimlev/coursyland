@@ -62,7 +62,7 @@ function renderPageStart(string $title, string $active = ''): void {
 function renderPageEnd(): void { ?>
     </div></div><!-- topbar -->
     <div class="toast-container"></div>
-    <script src="/dashboard/assets/script.js"></script>
+    <script src="/dashboard/assets/script.js?v=2"></script>
   </div><!-- main-content -->
 </div><!-- layout -->
 </body>

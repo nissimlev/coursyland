@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/functions.php';
-require_once __DIR__ . '/../includes/pdf.php';
+require_once __DIR__ . '/../includes/reports.php';
 
 startSession();
 requireLogin();
@@ -45,6 +45,7 @@ $flash = getFlash();
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="<?= csrfToken() ?>">
   <title>דוח <?= escape($report['quarter']) ?> — CoursyLand Admin</title>
   <link rel="stylesheet" href="/dashboard/assets/style.css">
   <style>
@@ -76,6 +77,7 @@ $flash = getFlash();
             <?= $report['sent_at'] ? 'שלח שוב' : 'שלח ללקוח' ?>
           </button>
         </form>
+        <?= deleteReportButton($report, '/dashboard/reports/list.php') ?>
       </div>
     </div>
     <div class="page-body">
@@ -157,6 +159,6 @@ $flash = getFlash();
   </div>
 </div>
 <div class="toast-container"></div>
-<script src="/dashboard/assets/script.js"></script>
+<script src="/dashboard/assets/script.js?v=2"></script>
 </body>
 </html>
