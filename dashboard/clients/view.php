@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db.php';
-require_once __DIR__ . '/../includes/reports.php';
+require_once __DIR__ . '/../includes/client_auth.php';
 
 startSession();
 requireLogin();
@@ -22,6 +22,12 @@ $courses = $courses->fetchAll();
 $reports = $db->prepare("SELECT * FROM reports WHERE client_id=? ORDER BY year DESC, quarter_number DESC");
 $reports->execute([$id]);
 $reports = $reports->fetchAll();
+
+// גישה לאזור האישי
+ensurePortalSchema($db);
+$stmt = $db->prepare("SELECT * FROM client_logins WHERE client_id=?");
+$stmt->execute([$id]);
+$access = $stmt->fetch() ?: null;
 
 $flash = getFlash();
 ?>
@@ -89,6 +95,36 @@ $flash = getFlash();
             <p><?= nl2br(escape($client['notes'])) ?></p>
           </div>
         <?php endif; ?>
+      </div>
+
+      <!-- גישה לאזור האישי -->
+      <div class="card">
+        <div class="card-header">
+          <h3>אזור אישי ללקוח</h3>
+          <a href="preview.php?id=<?= $id ?>" class="btn btn-outline btn-sm">צפה כלקוח</a>
+        </div>
+        <p style="margin-bottom:14px;">
+          <?php if (!$access): ?><span class="badge badge-gray">לא הוזמן</span>
+          <?php elseif ($access['blocked']): ?><span class="badge badge-red">חסום</span>
+          <?php elseif ($access['password_hash']): ?><span class="badge badge-green">פעיל</span>
+            <span class="text-muted text-small">כניסה אחרונה: <?= $access['last_login_at'] ? formatDateTime($access['last_login_at']) : 'עדיין לא' ?></span>
+          <?php else: ?><span class="badge badge-yellow">הוזמן, עוד לא בחר סיסמה</span>
+            <span class="text-muted text-small"><?= $access['invited_at'] ? 'נשלח: ' . formatDateTime($access['invited_at']) : 'המייל לא נשלח' ?></span>
+          <?php endif; ?>
+        </p>
+        <form method="POST" action="/dashboard/api/portal_access.php" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="hidden" name="csrf_token" value="<?= csrfToken() ?>">
+          <input type="hidden" name="client_id" value="<?= $id ?>">
+          <?php if (!$access || !$access['blocked']): ?>
+            <button type="submit" name="action" value="invite" class="btn btn-primary btn-sm" data-confirm="לשלוח ל-<?= escape($client['email']) ?> קישור לבחירת סיסמה?"><?= $access ? 'שלח קישור חדש' : 'שלח הזמנה' ?></button>
+            <button type="submit" name="action" value="sample" class="btn btn-ghost btn-sm">שלח לי דוגמה</button>
+          <?php endif; ?>
+          <?php if ($access && !$access['blocked']): ?>
+            <button type="submit" name="action" value="block" class="btn btn-sm" style="background:#fee2e2;color:#dc2626;border:none;" data-confirm="לחסום את הגישה ולנתק את הלקוח?">חסום גישה</button>
+          <?php elseif ($access): ?>
+            <button type="submit" name="action" value="unblock" class="btn btn-outline btn-sm">בטל חסימה</button>
+          <?php endif; ?>
+        </form>
       </div>
 
       <!-- אזור 2: קורסים -->

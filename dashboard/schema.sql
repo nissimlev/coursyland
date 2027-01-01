@@ -76,3 +76,5 @@ INSERT IGNORE INTO settings (key_name, value) VALUES
   ('site_name', 'CoursyLand Admin'),
   ('admin_phone', '054-5409021'),
   ('admin_name', 'ניסים לוי');
+
+-- client_logins ו-login_attempts (אזור אישי ללקוחות) נוצרות אוטומטית: includes/client_auth.php, ensurePortalSchema()

@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
-require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/client_auth.php';
 
 startSession();
 
@@ -13,9 +13,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Rate limiting: מקסימום 5 ניסיונות בתוך 5 דקות
     $ip       = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
     $attempts = $_SESSION['login_attempts'][$ip] ?? [];
+    // הספירה בסשן נמחקת עם העוגייה, ולכן יש גם ספירה ב-DB. אם ה-DB לא זמין, כלי האדמין עדיין צריכים כניסה.
+    $dbLimited = false;
+    try { $dbLimited = tooManyAttempts(getDB(), ['admin:' . visitorIp() => [8, 900]]); }
+    catch (Throwable $e) { error_log('Login throttle unavailable: ' . $e->getMessage()); }
     $attempts = array_filter($attempts, fn($t) => $t > time() - 300); // שמור רק ניסיונות מ-5 דקות אחרונות
 
-    if (count($attempts) >= 5) {
+    if ($dbLimited || count($attempts) >= 5) {
         $error = 'יותר מדי ניסיונות כניסה. נסה שוב עוד כמה דקות.';
     } elseif (adminCredentials() === null) {
         // לא סופרים את זה כניסיון כושל — התקלה בשרת, לא אצל המשתמש
@@ -25,6 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $password = $_POST['password'] ?? '';
         if (login($username, $password)) {
             unset($_SESSION['login_attempts'][$ip]);
+            try { clearAttempts(getDB(), 'admin:' . visitorIp()); } catch (Throwable $e) {}
             redirect('/dashboard/index.php');
         } else {
             $attempts[] = time();
