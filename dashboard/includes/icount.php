@@ -118,6 +118,18 @@ class ICountClient {
         return $docs;
     }
 
+    /**
+     * לפעמים דף התשלום מדביק את תוויות השדות לשם: "∗ שםישראלה ∗ שם ישראלימשפחה".
+     * מנקים רק את התבנית המדויקת הזאת; כל שם אחר נשאר כמו שהוא.
+     */
+    public static function cleanBuyerName(string $name): string {
+        $name = trim($name);
+        if (preg_match('/^[∗*]\s*שם\s*(?:פרטי\s*)?(.+?)\s*[∗*]\s*שם\s*(.+?)\s*משפחה$/u', $name, $m)) {
+            return $m[1] . ' ' . $m[2];
+        }
+        return $name;
+    }
+
     /** דגל של iCount יכול להגיע כ-true, כ-1 או כ-"1" */
     private static function flag(mixed $v): bool {
         return in_array(strtolower(trim((string)(is_scalar($v) ? $v : ''))), ['1', 'true', 'yes'], true);
@@ -229,8 +241,8 @@ class ICountClient {
         $unmatchedPageIds = [];
 
         $update = $refundsOk
-            ? 'ON DUPLICATE KEY UPDATE amount = VALUES(amount), buyer_email = VALUES(buyer_email)'
-            : 'ON DUPLICATE KEY UPDATE buyer_email = VALUES(buyer_email)';
+            ? 'ON DUPLICATE KEY UPDATE amount = VALUES(amount), buyer_email = VALUES(buyer_email), buyer_name = VALUES(buyer_name)'
+            : 'ON DUPLICATE KEY UPDATE buyer_email = VALUES(buyer_email), buyer_name = VALUES(buyer_name)';
         $upsert = $db->prepare("
             INSERT INTO purchases
                 (course_id, icount_transaction_id, buyer_name, buyer_email, amount, purchase_date)
@@ -267,7 +279,7 @@ class ICountClient {
             }
             if ($amount <= 0) continue;
 
-            $buyerName  = $tx['client_name'] ?? '';
+            $buyerName  = self::cleanBuyerName((string)($tx['client_name'] ?? ''));
             $buyerEmail = $tx['client_email'] ?? $tx['email'] ?? '';
             $txDate     = $tx['dateissued'] ?? date('Y-m-d');
 
