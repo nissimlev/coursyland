@@ -89,7 +89,7 @@ $hasNext = $periodEnd < date('Y-m-d');
 // ===== נתונים =====
 $totalClients   = $db->query("SELECT COUNT(*) FROM clients")->fetchColumn();
 $totalCourses   = $db->query("SELECT COUNT(*) FROM courses WHERE status='active'")->fetchColumn();
-$pendingReports = $db->query("SELECT COUNT(*) FROM reports WHERE sent_at IS NULL AND pdf_path IS NOT NULL")->fetchColumn();
+$pendingReports = $db->query("SELECT COUNT(*) FROM reports WHERE sent_at IS NULL AND pdf_path IS NOT NULL AND is_paid=0 AND total_sales > 0")->fetchColumn();
 
 $periodStats = $db->prepare("SELECT COUNT(*) as cnt, COALESCE(SUM(amount),0) as total FROM purchases WHERE purchase_date BETWEEN ? AND ?");
 $periodStats->execute([$ps, $pe]);

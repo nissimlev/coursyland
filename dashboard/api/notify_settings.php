@@ -15,7 +15,14 @@ if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
     flashMessage('error', 'כתובת המייל לא תקינה.');
     redirect('/dashboard/reports/list.php');
 }
+$invoice = trim((string)($_POST['invoice_email'] ?? ''));
+if ($invoice !== '' && !filter_var($invoice, FILTER_VALIDATE_EMAIL)) {
+    flashMessage('error', 'הכתובת לחשבוניות לא תקינה.');
+    redirect('/dashboard/reports/list.php');
+}
 setSetting($db, 'notify_email', $email);
+setSetting($db, 'invoice_email', $invoice);
+setSetting($db, 'auto_send_clients', empty($_POST['auto_send_clients']) ? '0' : '1');
 
 if (($_POST['action'] ?? '') === 'test' && $email !== '') {
     $last    = lastEndedQuarter();
@@ -24,6 +31,6 @@ if (($_POST['action'] ?? '') === 'test' && $email !== '') {
         buildOwnerReportBody($db, $quarter, 'זה מייל ניסיון. כך ייראה המייל בכל סוף רבעון.'));
     flashMessage($ok ? 'success' : 'error', $ok ? 'מייל ניסיון יצא אליך. אם הוא לא מגיע, בדוק בספאם.' : 'שליחת מייל הניסיון נכשלה.');
 } else {
-    flashMessage('success', $email === '' ? 'ההתראות במייל כובו.' : 'הכתובת נשמרה.');
+    flashMessage('success', 'ההגדרות נשמרו.');
 }
 redirect('/dashboard/reports/list.php');

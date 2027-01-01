@@ -4,7 +4,8 @@
 //
 // רץ בבוקר שאחרי סוף הרבעון, כדי לכלול את מכירות היום האחרון. הימים 2-7 הם
 // ניסיון חוזר למקרה שהסנכרון נכשל; דוח שכבר הופק לא מופק שוב.
-// אחרי הפקה (או כישלון) נשלח מייל למנהל. ללקוחות לא נשלח כלום.
+// אחרי הפקה (או כישלון) נשלח מייל למנהל. ללקוחות נשלח מהיום ה-4 בחודש,
+// רק אם הדלקת את השליחה האוטומטית בדף הדוחות (auto_send_clients).
 
 if (php_sapi_name() !== 'cli') {
     http_response_code(403);
@@ -13,7 +14,7 @@ if (php_sapi_name() !== 'cli') {
 
 require_once __DIR__ . '/../includes/icount.php';
 require_once __DIR__ . '/../includes/reports.php';
-require_once __DIR__ . '/../includes/mailer.php';
+require_once __DIR__ . '/../includes/client_mail.php';
 
 // קודם סנכרון מלא. נכשל? לא מפיקים דוח על נתונים חסרים — ננסה שוב מחר.
 try {
@@ -41,5 +42,11 @@ if ($result['made'] || $result['errors']) {
     $quarter = quarterKey($last['year'], $last['quarter']);
     $sent = notifyOwner($db, "הדוחות הרבעוניים מוכנים: {$quarter}", buildOwnerReportBody($db, $quarter, $result['message']));
     echo ($sent ? 'נשלח מייל למנהל.' : 'המייל למנהל לא נשלח.') . PHP_EOL;
+}
+
+// 3 ימים אחרי ההפקה, כדי שיהיה זמן לעבור על הסיכום. הימים הבאים = ניסיון חוזר למי שנכשל.
+if (getSetting($db, 'auto_send_clients') === '1' && (int)date('j') >= 4) {
+    $r = sendPendingReports($db, quarterKey($last['year'], $last['quarter']));
+    echo 'ללקוחות: נשלחו ' . count($r['sent']) . ', נכשלו ' . count($r['failed']) . PHP_EOL;
 }
 exit($result['errors'] ? 1 : 0);

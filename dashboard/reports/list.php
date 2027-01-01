@@ -24,14 +24,14 @@ if ($clientId) { $sql .= " AND r.client_id=?";    $params[] = $clientId; }
 if ($quarter)  { $sql .= " AND r.quarter LIKE ?";  $params[] = "%$quarter%"; }
 if ($dateFrom) { $sql .= " AND r.period_start >= ?"; $params[] = $dateFrom; }
 if ($dateTo)   { $sql .= " AND r.period_end   <= ?"; $params[] = $dateTo; }
-if ($pending)  { $sql .= " AND r.sent_at IS NULL AND r.pdf_path IS NOT NULL"; }
+if ($pending)  { $sql .= " AND r.sent_at IS NULL AND r.pdf_path IS NOT NULL AND r.is_paid=0 AND r.total_sales > 0"; }
 $sql .= " ORDER BY r.year DESC, r.quarter_number DESC";
 
 $stmt = $db->prepare($sql);
 $stmt->execute($params);
 $reports = $stmt->fetchAll();
 
-$pendingCount = $db->query("SELECT COUNT(*) FROM reports WHERE sent_at IS NULL AND pdf_path IS NOT NULL")->fetchColumn();
+$pendingCount = $db->query("SELECT COUNT(*) FROM reports WHERE sent_at IS NULL AND pdf_path IS NOT NULL AND is_paid=0 AND total_sales > 0")->fetchColumn();
 ?>
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
@@ -71,6 +71,14 @@ $pendingCount = $db->query("SELECT COUNT(*) FROM reports WHERE sent_at IS NULL A
             <label>שלח לי מייל כשהדוחות הרבעוניים מופקים</label>
             <input type="email" name="notify_email" value="<?= escape((string)getSetting($db, 'notify_email')) ?>" class="form-control" dir="ltr" placeholder="name@example.com">
           </div>
+          <div class="form-group" style="margin:0;min-width:260px;">
+            <label>לאן לקוחות שולחים חשבוניות ותשובות</label>
+            <input type="email" name="invoice_email" value="<?= escape((string)getSetting($db, 'invoice_email')) ?>" class="form-control" dir="ltr" placeholder="name@example.com">
+          </div>
+          <label style="display:flex;gap:8px;align-items:center;font-size:.85rem;padding-bottom:8px;">
+            <input type="checkbox" name="auto_send_clients" value="1" <?= getSetting($db, 'auto_send_clients') === '1' ? 'checked' : '' ?>>
+            שלח ללקוחות אוטומטית, 3 ימים אחרי ההפקה
+          </label>
           <button type="submit" name="action" value="save" class="btn btn-primary btn-sm">שמור</button>
           <button type="submit" name="action" value="test" class="btn btn-ghost btn-sm">שמור ושלח לי ניסיון</button>
         </form>
@@ -134,6 +142,8 @@ $pendingCount = $db->query("SELECT COUNT(*) FROM reports WHERE sent_at IS NULL A
                     <td>
                       <?php if ($r['sent_at']): ?>
                         <span class="badge badge-green"><?= formatDate($r['sent_at']) ?></span>
+                      <?php elseif ($r['pdf_path'] && !$r['total_sales']): ?>
+                        <span class="badge badge-gray">אין מכירות</span>
                       <?php elseif ($r['pdf_path']): ?>
                         <span class="badge badge-yellow">ממתין</span>
                       <?php else: ?>

@@ -61,24 +61,32 @@ function smtpMailer(): ?PHPMailer {
     return $mail;
 }
 
-function sendReportEmail(string $toEmail, string $toName, string $subject, string $body, string $pdfPath): bool {
+/** SMTP אם הוגדר, אחרת mail() של Hostinger — ה-SPF של הדומיין כולל אותו */
+function anyMailer(): PHPMailer {
+    $mail = smtpMailer();
+    if (!$mail) {
+        $mail = new PHPMailer(true);
+        $mail->CharSet = 'UTF-8';
+        $mail->isMail();
+        $mail->setFrom('no-reply@coursyland.com', 'CoursyLand', true);
+    }
+    return $mail;
+}
+
+function sendHtmlMail(string $to, string $toName, string $subject, string $html, string $text, string $replyTo, string $pdfPath): bool {
     try {
-        $mail = smtpMailer();
-        if (!$mail) return false;
-        $mail->addAddress($toEmail, $toName);
-
+        $mail = anyMailer();
+        $mail->addAddress($to, $toName);
+        $mail->addReplyTo($replyTo);
         $mail->Subject = $subject;
-        $mail->Body    = $body;
-        $mail->isHTML(false);
-
-        if ($pdfPath && file_exists($pdfPath)) {
-            $mail->addAttachment($pdfPath, basename($pdfPath));
-        }
-
+        $mail->isHTML(true);
+        $mail->Body    = $html;
+        $mail->AltBody = $text;
+        $mail->addAttachment($pdfPath, basename($pdfPath));
         $mail->send();
         return true;
     } catch (MailException $e) {
-        error_log('Report mail failed: ' . $e->getMessage());
+        error_log('Client mail failed: ' . $e->getMessage());
         return false;
     }
 }
@@ -91,13 +99,7 @@ function notifyOwner(PDO $db, string $subject, string $body): bool {
     $to = trim((string)getSetting($db, 'notify_email'));
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
     try {
-        $mail = smtpMailer();
-        if (!$mail) {
-            $mail = new PHPMailer(true);
-            $mail->CharSet = 'UTF-8';
-            $mail->isMail();
-            $mail->setFrom('no-reply@coursyland.com', 'CoursyLand', true);
-        }
+        $mail = anyMailer();
         $mail->addAddress($to);
         $mail->Subject = $subject;
         $mail->Body    = $body;
@@ -129,7 +131,7 @@ function buildOwnerReportBody(PDO $db, string $quarter, string $resultMessage): 
 function checkMailConnection(): array {
     try {
         $mail = smtpMailer();
-        if (!$mail) return ['success' => false, 'message' => 'שליחה ללקוחות לא מוגדרת: אין בשרת פרטי SMTP (הקובץ mail_login.txt חסר או חלקי).'];
+        if (!$mail) return ['success' => true, 'message' => 'המיילים יוצאים דרך Hostinger. לא הוגדר ספק SMTP נפרד (mail_login.txt).'];
         $host = htmlspecialchars($mail->Host, ENT_QUOTES, 'UTF-8');
         $mail->smtpConnect();
         $mail->smtpClose();
@@ -138,33 +140,4 @@ function checkMailConnection(): array {
         error_log('Mail check failed: ' . $e->getMessage());
         return ['success' => false, 'message' => 'החיבור לספק המייל נכשל. הפרטים בשרת שגויים או שהשירות לא זמין.'];
     }
-}
-
-function buildReportEmailBody(array $report, array $client): string {
-    $q      = $report['quarter'];
-    $net    = '₪' . number_format((float)$report['net_amount'], 2, '.', ',');
-    $sales  = $report['total_sales'];
-    $name   = $client['name'];
-
-    return <<<TXT
-שלום {$name},
-
-מצורף דוח המכירות שלך ל-{$q}.
-
-סיכום קצר:
-• סה"כ מכירות: {$sales} עסקאות
-• לתשלום נטו: {$net}
-
-הדוח המלא עם פירוט כל הרכישות מצורף כקובץ PDF.
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━
-הוראות תשלום:
-1. אנא שלח/י חשבונית על הסכום הנ"ל למייל: payments@coursyland.com
-2. התשלום יועבר תוך 10 ימי עסקים מרגע קבלת החשבונית.
-━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-בכל שאלה אני זמין,
-ניסים לוי
-CoursyLand | 054-5409021
-TXT;
 }

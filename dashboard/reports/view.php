@@ -69,6 +69,11 @@ $flash = getFlash();
         <?php if ($report['pdf_path'] && file_exists($report['pdf_path'])): ?>
           <a href="/dashboard/api/download_pdf.php?id=<?= $id ?>" class="btn btn-outline btn-sm">⬇ הורד PDF</a>
         <?php endif; ?>
+        <form method="POST" action="/dashboard/api/send_sample.php" style="display:inline;">
+          <input type="hidden" name="report_id" value="<?= $id ?>">
+          <input type="hidden" name="csrf_token" value="<?= csrfToken() ?>">
+          <button type="submit" class="btn btn-ghost btn-sm">שלח לי דוגמה</button>
+        </form>
         <form method="POST" action="/dashboard/api/send_report.php" style="display:inline;">
           <input type="hidden" name="report_id" value="<?= $id ?>">
           <input type="hidden" name="return_url" value="/dashboard/reports/view.php?id=<?= $id ?>">

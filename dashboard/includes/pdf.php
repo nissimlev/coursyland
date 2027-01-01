@@ -44,7 +44,7 @@ function generateReportPDF(array $report, array $client, array $courseBreakdowns
         'direction'     => 'rtl',
     ]);
 
-    $mpdf->SetTitle("דוח מכירות — {$client['name']} — {$report['quarter']}");
+    $mpdf->SetTitle("דוח מכירות, {$client['name']}, {$report['quarter']}");
     $mpdf->SetAuthor('CoursyLand');
 
     // Footer
@@ -84,7 +84,7 @@ function buildReportHTML(array $report, array $client, array $courseBreakdowns, 
     foreach ($purchases as $p) {
         $purchasesRows .= sprintf(
             '<tr><td>%s</td><td>%s</td><td style="text-align:left">₪%s</td></tr>',
-            htmlspecialchars(date('d/m/Y H:i', strtotime($p['purchase_date'])), ENT_QUOTES, 'UTF-8'),
+            htmlspecialchars(date('d/m/Y', strtotime($p['purchase_date'])), ENT_QUOTES, 'UTF-8'),
             htmlspecialchars($p['buyer_name'] ?: '—', ENT_QUOTES, 'UTF-8'),
             number_format((float)$p['amount'], 2, '.', ',')
         );
@@ -119,7 +119,7 @@ function buildReportHTML(array $report, array $client, array $courseBreakdowns, 
 </head>
 <body>
   <div class="header-logo">CoursyLand</div>
-  <h1>דוח מכירות — {$clientName} — {$q}</h1>
+  <h1>דוח מכירות, {$clientName}, {$q}</h1>
   <h2>תקופה: {$periodStart} עד {$periodEnd}</h2>
 
   <h3>סיכום לפי קורסים</h3>
@@ -135,10 +135,10 @@ function buildReportHTML(array $report, array $client, array $courseBreakdowns, 
   </table>
 
   <div class="summary-box">
-    <div class="summary-row"><span>סה"כ מכירות:</span><span>{$report['total_sales']} עסקאות</span></div>
-    <div class="summary-row"><span>סה"כ הכנסה ברוטו:</span><span>₪{$totalAmount}</span></div>
-    <div class="summary-row"><span>עמלת CoursyLand ({$commRate}%):</span><span>₪{$commAmount}</span></div>
-    <div class="summary-row total-row"><span>לתשלום נטו ללקוח:</span><span>₪{$netAmount}</span></div>
+    <div class="summary-row"><span>סה"כ מכירות:</span> <span>{$report['total_sales']} עסקאות</span></div>
+    <div class="summary-row"><span>סה"כ הכנסה ברוטו:</span> <span>₪{$totalAmount}</span></div>
+    <div class="summary-row"><span>עמלת CoursyLand ({$commRate}%):</span> <span>₪{$commAmount}</span></div>
+    <div class="summary-row total-row"><span>לתשלום נטו ללקוח:</span> <span>₪{$netAmount}</span></div>
   </div>
 </body>
 </html>
