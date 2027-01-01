@@ -137,6 +137,14 @@ class ICountClient {
         return array_values(array_unique($found));
     }
 
+    /** מבנה של ערך בלי התוכן שלו (שמות שדות וסוגים; ערך רק ל-doctype) — לאבחון בלבד */
+    private static function shape(mixed $v): mixed {
+        if (!is_array($v)) return get_debug_type($v);
+        $out = [];
+        foreach ($v as $k => $x) $out[$k] = $k === 'doctype' && is_string($x) ? $x : self::shape($x);
+        return $out;
+    }
+
     /**
      * סנכרון כל הקורסים. נספרות רק מכירות מדפי תשלום שהוגדרו לקורס בדשבורד —
      * זה מכוון: בחשבון ה-iCount יש גם מכירות שלא שייכות לקורסילנד.
@@ -280,6 +288,12 @@ class ICountClient {
             'cancelled'          => $cancelled,
             'refunds_fetched'    => count($refunds),
             'refunds_unlinked'   => $refundsUnlinked,
+            'refund_shapes'      => array_map(fn($r) => [
+                'based_on' => self::shape($r['based_on'] ?? null),
+                'based_on_this' => self::shape($r['based_on_this'] ?? null),
+                'invoice_reference_number' => self::shape($r['invoice_reference_number'] ?? null),
+                'custom' => self::shape($r['custom'] ?? null),
+            ], array_slice($refunds, 0, 3)),
             'unmatched_page_ids' => array_slice(array_keys($unmatchedPageIds), 0, 10),
             'course_page_ids'    => array_map('strval', array_keys($courseByPageId)),
             // מבנה בלבד (שמות שדות), בלי ערכים — כדי לאתר איפה iCount שם את מזהה דף התשלום
