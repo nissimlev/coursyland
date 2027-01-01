@@ -62,13 +62,15 @@ function lastEndedQuarter(): array {
 /**
  * תנאי SQL לדוחות שמחכים לשליחה ללקוח (הטבלה reports בכינוי r).
  * דוח בלי מכירות נשלח כתזכורת מעודדת, אבל רק על הרבעון האחרון שהסתיים ורק
- * למי שיש קורס פעיל — אחרת "שלח את כל הממתינים" היה שולח תזכורות ישנות.
+ * למי שיש קורס פעיל ושהצטרף לפחות 30 יום לפני סוף הרבעון — אחרת "שלח את כל הממתינים" היה שולח תזכורות ישנות.
  */
 function pendingReportsWhere(): string {
     $last = lastEndedQuarter();
     $q    = quarterKey($last['year'], $last['quarter']);
+    $joinedBy = date('Y-m-d', strtotime(quarterDates($last['year'], $last['quarter'])['end'] . ' -30 days'));
     return "r.sent_at IS NULL AND r.is_paid=0 AND r.pdf_path IS NOT NULL AND (r.total_sales > 0 OR (r.quarter='{$q}'"
-         . " AND EXISTS (SELECT 1 FROM courses ac WHERE ac.client_id=r.client_id AND ac.status='active')))";
+         . " AND EXISTS (SELECT 1 FROM courses ac WHERE ac.client_id=r.client_id AND ac.status='active')"
+         . " AND EXISTS (SELECT 1 FROM clients jc WHERE jc.id=r.client_id AND jc.join_date <= '{$joinedBy}')))";
 }
 
 /** מפיק (או מרענן) דוח רבעוני אחד כולל PDF, ומחזיר את המזהה שלו */

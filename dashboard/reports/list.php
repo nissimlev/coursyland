@@ -31,9 +31,8 @@ $stmt = $db->prepare($sql);
 $stmt->execute($params);
 $reports = $stmt->fetchAll();
 
-$lastEnded    = lastEndedQuarter();
-$lastQuarter  = quarterKey($lastEnded['year'], $lastEnded['quarter']);
-$pendingCount = $db->query("SELECT COUNT(*) FROM reports r WHERE " . pendingReportsWhere())->fetchColumn();
+$pendingIds   = array_map('intval', $db->query("SELECT r.id FROM reports r WHERE " . pendingReportsWhere())->fetchAll(PDO::FETCH_COLUMN));
+$pendingCount = count($pendingIds);
 ?>
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
@@ -144,7 +143,7 @@ $pendingCount = $db->query("SELECT COUNT(*) FROM reports r WHERE " . pendingRepo
                     <td>
                       <?php if ($r['sent_at']): ?>
                         <span class="badge badge-green"><?= formatDate($r['sent_at']) ?></span>
-                      <?php elseif ($r['pdf_path'] && !$r['total_sales'] && $r['quarter'] !== $lastQuarter): ?>
+                      <?php elseif ($r['pdf_path'] && !$r['total_sales'] && !in_array((int)$r['id'], $pendingIds, true)): ?>
                         <span class="badge badge-gray">אין מכירות</span>
                       <?php elseif ($r['pdf_path']): ?>
                         <span class="badge badge-yellow">ממתין</span>
