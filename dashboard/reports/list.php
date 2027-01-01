@@ -63,6 +63,19 @@ $pendingCount = $db->query("SELECT COUNT(*) FROM reports WHERE sent_at IS NULL A
 
       <div id="bulkMessage"></div>
 
+      <!-- התראה למנהל על הפקה רבעונית -->
+      <div class="card">
+        <form method="POST" action="/dashboard/api/notify_settings.php" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+          <input type="hidden" name="csrf_token" value="<?= csrfToken() ?>">
+          <div class="form-group" style="margin:0;min-width:260px;">
+            <label>שלח לי מייל כשהדוחות הרבעוניים מופקים</label>
+            <input type="email" name="notify_email" value="<?= escape((string)getSetting($db, 'notify_email')) ?>" class="form-control" dir="ltr" placeholder="name@example.com">
+          </div>
+          <button type="submit" name="action" value="save" class="btn btn-primary btn-sm">שמור</button>
+          <button type="submit" name="action" value="test" class="btn btn-ghost btn-sm">שמור ושלח לי ניסיון</button>
+        </form>
+      </div>
+
       <!-- פילטרים -->
       <div class="card">
         <form method="GET" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
