@@ -24,14 +24,16 @@ if ($clientId) { $sql .= " AND r.client_id=?";    $params[] = $clientId; }
 if ($quarter)  { $sql .= " AND r.quarter LIKE ?";  $params[] = "%$quarter%"; }
 if ($dateFrom) { $sql .= " AND r.period_start >= ?"; $params[] = $dateFrom; }
 if ($dateTo)   { $sql .= " AND r.period_end   <= ?"; $params[] = $dateTo; }
-if ($pending)  { $sql .= " AND r.sent_at IS NULL AND r.pdf_path IS NOT NULL AND r.is_paid=0 AND r.total_sales > 0"; }
+if ($pending)  { $sql .= " AND " . pendingReportsWhere(); }
 $sql .= " ORDER BY r.year DESC, r.quarter_number DESC";
 
 $stmt = $db->prepare($sql);
 $stmt->execute($params);
 $reports = $stmt->fetchAll();
 
-$pendingCount = $db->query("SELECT COUNT(*) FROM reports WHERE sent_at IS NULL AND pdf_path IS NOT NULL AND is_paid=0 AND total_sales > 0")->fetchColumn();
+$lastEnded    = lastEndedQuarter();
+$lastQuarter  = quarterKey($lastEnded['year'], $lastEnded['quarter']);
+$pendingCount = $db->query("SELECT COUNT(*) FROM reports r WHERE " . pendingReportsWhere())->fetchColumn();
 ?>
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
@@ -142,7 +144,7 @@ $pendingCount = $db->query("SELECT COUNT(*) FROM reports WHERE sent_at IS NULL A
                     <td>
                       <?php if ($r['sent_at']): ?>
                         <span class="badge badge-green"><?= formatDate($r['sent_at']) ?></span>
-                      <?php elseif ($r['pdf_path'] && !$r['total_sales']): ?>
+                      <?php elseif ($r['pdf_path'] && !$r['total_sales'] && $r['quarter'] !== $lastQuarter): ?>
                         <span class="badge badge-gray">אין מכירות</span>
                       <?php elseif ($r['pdf_path']): ?>
                         <span class="badge badge-yellow">ממתין</span>

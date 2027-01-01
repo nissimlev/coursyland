@@ -59,6 +59,18 @@ function lastEndedQuarter(): array {
         : ['year' => $cur['year'], 'quarter' => $cur['quarter'] - 1];
 }
 
+/**
+ * תנאי SQL לדוחות שמחכים לשליחה ללקוח (הטבלה reports בכינוי r).
+ * דוח בלי מכירות נשלח כתזכורת מעודדת, אבל רק על הרבעון האחרון שהסתיים ורק
+ * למי שיש קורס פעיל — אחרת "שלח את כל הממתינים" היה שולח תזכורות ישנות.
+ */
+function pendingReportsWhere(): string {
+    $last = lastEndedQuarter();
+    $q    = quarterKey($last['year'], $last['quarter']);
+    return "r.sent_at IS NULL AND r.is_paid=0 AND r.pdf_path IS NOT NULL AND (r.total_sales > 0 OR (r.quarter='{$q}'"
+         . " AND EXISTS (SELECT 1 FROM courses ac WHERE ac.client_id=r.client_id AND ac.status='active')))";
+}
+
 /** מפיק (או מרענן) דוח רבעוני אחד כולל PDF, ומחזיר את המזהה שלו */
 function generateQuarterReport(PDO $db, array $client, int $year, int $q): int {
     $quarter = quarterKey($year, $q);

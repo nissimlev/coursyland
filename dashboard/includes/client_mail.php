@@ -99,6 +99,62 @@ function buildClientReportMail(array $report, array $client, array $purchases, s
     return ['subject' => "דוח מכירות לרבעון {$q} של {$year}, קורסילנד", 'html' => $html, 'text' => $text];
 }
 
+/** רבעון בלי מכירות: תזכורת קצרה שהקורס קיים ועידוד לשווק, בלי טבלה, חשבונית או PDF */
+function buildNoSalesMail(array $report, array $client, array $courses): array {
+    $e    = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    $q    = (int)$report['quarter_number'];
+    $year = (int)$report['year'];
+    $from = formatDate($report['period_start']);
+    $to   = formatDate($report['period_end']);
+    $many = count($courses) > 1;
+    $font = "font-family:Heebo,Arial,Helvetica,sans-serif;";
+    $p    = "dir=\"rtl\" style=\"{$font}margin:0 0 12px;font-size:15px;line-height:1.7;color:#1f2937;text-align:right;\"";
+
+    $intro = 'ברבעון הזה לא נרשמו מכירות דרך קורסילנד, וזו הזדמנות טובה להתחיל את הרבעון החדש עם תנופה.';
+    $ready = $many ? 'הקורסים שלך מוכנים ומחכים לתלמידים הבאים' : 'הקורס שלך מוכן ומחכה לתלמידים הבאים';
+    $tips  = [
+        'לפרסם השבוע פוסט או סטורי עם סיפור קצר מהתחום, ולצרף את הקישור לדף הקורס.',
+        'לשלוח הודעה אישית לחמישה אנשים שהקורס יכול לעזור להם.',
+        'לשתף המלצה של מי שכבר למד או עבד איתך.',
+    ];
+    $close = 'לפעמים פוסט אחד או הודעה אחת מספיקים כדי להביא את המכירה הבאה.';
+
+    $tipsHtml = ''; $tipsText = '';
+    foreach ($tips as $i => $t) {
+        $tipsHtml .= "<p {$p}>" . ($i + 1) . ". {$t}</p>";
+        $tipsText .= ($i + 1) . ". {$t}\n";
+    }
+    $names = implode('<br>', array_map($e, $courses));
+
+    $html = "<!DOCTYPE html>
+<html dir=\"rtl\" lang=\"he\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"></head>
+<body dir=\"rtl\" style=\"margin:0;padding:0;background:#f5f3ff;\">
+<table role=\"presentation\" dir=\"rtl\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f5f3ff;\"><tr><td align=\"center\" style=\"padding:24px 12px;\">
+  <table role=\"presentation\" dir=\"rtl\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:600px;background:#ffffff;border-radius:14px;\"><tr>
+    <td dir=\"rtl\" align=\"right\" style=\"{$font}padding:28px 24px;text-align:right;color:#1f2937;\">
+      <div dir=\"rtl\" style=\"font-size:20px;font-weight:bold;color:#7c3aed;text-align:right;\">קורסילנד</div>
+      <h1 dir=\"rtl\" style=\"{$font}margin:16px 0 4px;font-size:22px;color:#1f2937;text-align:right;\">סיכום רבעון {$q} של {$year}</h1>
+      <div dir=\"rtl\" style=\"font-size:14px;color:#6b7280;text-align:right;\">תקופת הדוח: <span dir=\"ltr\">{$from}</span> עד <span dir=\"ltr\">{$to}</span></div>
+      <p dir=\"rtl\" style=\"{$font}margin:20px 0;font-size:15px;line-height:1.7;text-align:right;\">שלום {$e($client['name'])},<br>{$intro}</p>
+      <table role=\"presentation\" dir=\"rtl\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 24px;\"><tr>
+        <td dir=\"rtl\" align=\"center\" style=\"{$font}background:#7c3aed;border-radius:12px;padding:20px;text-align:center;color:#ffffff;\">
+          <div style=\"font-size:15px;\">{$ready}</div>
+          <div style=\"font-size:22px;line-height:1.4;font-weight:bold;padding-top:6px;\">{$names}</div>
+        </td></tr></table>
+      <p {$p}><strong>שלושה דברים קטנים שאפשר לעשות כבר השבוע:</strong></p>
+      {$tipsHtml}
+      <p {$p}>{$close}</p>
+      <p dir=\"rtl\" style=\"{$font}margin:20px 0 0;font-size:14px;line-height:1.7;color:#6b7280;text-align:right;\">לכל שאלה אפשר להשיב למייל הזה.</p>
+      <p dir=\"rtl\" style=\"{$font}margin:16px 0 0;font-size:15px;line-height:1.7;text-align:right;\">בהצלחה,<br>ניסים לוי, קורסילנד</p>
+    </td></tr></table>
+</td></tr></table></body></html>";
+
+    $text = "שלום {$client['name']},\n\nסיכום רבעון {$q} של {$year}\nתקופת הדוח: {$from} עד {$to}\n\n{$intro}\n\n{$ready}:\n"
+        . implode("\n", $courses) . "\n\nשלושה דברים קטנים שאפשר לעשות כבר השבוע:\n{$tipsText}\n{$close}\n\nלכל שאלה אפשר להשיב למייל הזה.\n\nבהצלחה,\nניסים לוי, קורסילנד\n";
+
+    return ['subject' => ($many ? 'הקורסים שלך מחכים' : 'הקורס שלך מחכה') . " לתלמידים הבאים: סיכום רבעון {$q} של {$year}", 'html' => $html, 'text' => $text];
+}
+
 /**
  * שולח דוח אחד. $sampleTo = כתובת המנהל: שולח אליו דוגמה בלבד, הלקוח לא מקבל
  * כלום והדוח לא מסומן כנשלח. מחזיר הודעת שגיאה, או null כשהשליחה הצליחה.
@@ -117,12 +173,21 @@ function sendClientReport(PDO $db, int $reportId, string $sampleTo = ''): ?strin
             $rc = reportWithClient($db, $reportId);
         }
         ['report' => $report, 'client' => $client] = $rc;
-        if (!$report['pdf_path'] || !is_file($report['pdf_path'])) return 'קובץ ה-PDF חסר. הפק את הדוח מחדש.';
+        $hasSales = (int)$report['total_sales'] > 0;
+        if ($hasSales && (!$report['pdf_path'] || !is_file($report['pdf_path']))) return 'קובץ ה-PDF חסר. הפק את הדוח מחדש.';
 
-        $s    = clientSalesSummary($db, $client, $report['period_start'], $report['period_end']);
-        $mail = buildClientReportMail($report, $client, $s['purchases'], $invoiceEmail);
+        if ($hasSales) {
+            $s    = clientSalesSummary($db, $client, $report['period_start'], $report['period_end']);
+            $mail = buildClientReportMail($report, $client, $s['purchases'], $invoiceEmail);
+        } else {
+            $stmt = $db->prepare("SELECT name FROM courses WHERE client_id=? AND status='active' ORDER BY name");
+            $stmt->execute([$client['id']]);
+            $courses = $stmt->fetchAll(PDO::FETCH_COLUMN);
+            if (!$courses) return 'אין מכירות ברבעון וגם אין ללקוח קורס פעיל.';
+            $mail = buildNoSalesMail($report, $client, $courses);
+        }
         $ok   = sendHtmlMail($sampleTo ?: $client['email'], $sampleTo ? '' : $client['name'],
-            ($sampleTo ? 'דוגמה: ' : '') . $mail['subject'], $mail['html'], $mail['text'], $invoiceEmail, $report['pdf_path']);
+            ($sampleTo ? 'דוגמה: ' : '') . $mail['subject'], $mail['html'], $mail['text'], $invoiceEmail, $hasSales ? $report['pdf_path'] : '');
     } catch (Throwable $e) {
         error_log('Client report mail failed: ' . $e->getMessage());
         return 'שגיאה בהכנת המייל.';
@@ -134,17 +199,17 @@ function sendClientReport(PDO $db, int $reportId, string $sampleTo = ''): ?strin
 
 /**
  * שולח את כל הדוחות שמחכים ושולח למנהל סיכום למי יצא ולמי לא.
- * לקוח בלי מכירות לא מקבל מייל, כי אין לו על מה להפיק חשבונית.
+ * לקוח בלי מכירות מקבל תזכורת מעודדת (buildNoSalesMail). מי נכלל: pendingReportsWhere().
  */
 function sendPendingReports(PDO $db, string $quarter = ''): array {
-    $sql = "SELECT r.id, r.quarter, r.net_amount, c.name, c.email FROM reports r JOIN clients c ON r.client_id=c.id
-            WHERE r.sent_at IS NULL AND r.is_paid=0 AND r.pdf_path IS NOT NULL AND r.total_sales > 0";
+    $sql = "SELECT r.id, r.quarter, r.total_sales, r.net_amount, c.name, c.email FROM reports r JOIN clients c ON r.client_id=c.id
+            WHERE " . pendingReportsWhere();
     $stmt = $db->prepare($sql . ($quarter ? " AND r.quarter=?" : '') . " ORDER BY c.name");
     $stmt->execute($quarter ? [$quarter] : []);
 
     $sent = []; $failed = [];
     foreach ($stmt->fetchAll() as $r) {
-        $line  = "{$r['name']} ({$r['email']}), {$r['quarter']}, לתשלום " . formatMoney((float)$r['net_amount']);
+        $line  = "{$r['name']} ({$r['email']}), {$r['quarter']}, " . ($r['total_sales'] ? 'לתשלום ' . formatMoney((float)$r['net_amount']) : 'תזכורת, אין מכירות');
         $error = sendClientReport($db, (int)$r['id']);
         if ($error === null) $sent[] = $line; else $failed[] = "{$line}: {$error}";
     }

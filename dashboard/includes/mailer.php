@@ -82,7 +82,7 @@ function sendHtmlMail(string $to, string $toName, string $subject, string $html,
         $mail->isHTML(true);
         $mail->Body    = $html;
         $mail->AltBody = $text;
-        $mail->addAttachment($pdfPath, basename($pdfPath));
+        if ($pdfPath !== '') $mail->addAttachment($pdfPath, basename($pdfPath));
         $mail->send();
         return true;
     } catch (MailException $e) {
