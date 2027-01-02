@@ -83,9 +83,15 @@ function csrfToken(): string {
     return $_SESSION['csrf_token'];
 }
 
+/** בלי אסימון בסשן הבקשה נדחית: שתי מחרוזות ריקות "שוות" זו לזו */
+function csrfValid(): bool {
+    $saved = (string)($_SESSION['csrf_token'] ?? '');
+    $sent  = $_POST['csrf_token'] ?? '';
+    return $saved !== '' && is_string($sent) && hash_equals($saved, $sent);
+}
+
 function verifyCsrf(): void {
-    $token = $_POST['csrf_token'] ?? '';
-    if (!hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
+    if (!csrfValid()) {
         http_response_code(403);
         die('בקשה לא חוקית.');
     }

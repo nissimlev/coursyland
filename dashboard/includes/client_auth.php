@@ -18,7 +18,7 @@ const RESET_TTL_SECONDS   = 3600;
 
 /** יוצר את הטבלאות פעם אחת. אין גישת DB בדיפלוי, אז זה קורה בשימוש הראשון. */
 function ensurePortalSchema(PDO $db): void {
-    if (getSetting($db, 'portal_schema') === '1') return;
+    if (getSetting($db, 'portal_schema') === '2') return;
     $db->exec("CREATE TABLE IF NOT EXISTS client_logins (
         client_id INT NOT NULL PRIMARY KEY,
         password_hash VARCHAR(255) NULL,
@@ -36,7 +36,14 @@ function ensurePortalSchema(PDO $db): void {
         nonce CHAR(16) NOT NULL,
         PRIMARY KEY (key_hash, attempted_at, nonce)
     )");
-    setSetting($db, 'portal_schema', '1');
+    $db->exec("CREATE TABLE IF NOT EXISTS client_email_changes (
+        client_id INT NOT NULL PRIMARY KEY,
+        new_email VARCHAR(255) NOT NULL,
+        token_hash CHAR(64) NOT NULL,
+        expires_at DATETIME NOT NULL,
+        FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE
+    )");
+    setSetting($db, 'portal_schema', '2');
 }
 
 // ===== הגבלת ניסיונות, בשרת ולא בסשן: סשן נמחק עם העוגייה =====
@@ -276,4 +283,71 @@ function sendResetIfExists(PDO $db, string $email): void {
             'אם לא ביקשת איפוס, אפשר להתעלם מהמייל. הסיסמה הקיימת לא השתנתה.',
         ], 'לבחירת סיסמה חדשה', $link));
     }
+}
+
+// ===== עריכת פרטים ע"י הלקוח =====
+
+function cleanLine(string $s): string {
+    return trim((string)preg_replace('/[\p{C}\s]+/u', ' ', $s));
+}
+
+/** שם וטלפון. מחזיר הודעת שגיאה, או null. המנהל מקבל מייל על שינוי, כי השם מופיע בדוחות. */
+function updateClientDetails(PDO $db, array $client, string $name, string $phone): ?string {
+    $name = cleanLine($name); $phone = cleanLine($phone);
+    if (mb_strlen($name) < 2 || mb_strlen($name) > 100) return 'השם צריך להיות באורך 2 עד 100 תווים.';
+    if ($phone !== '' && !preg_match('/^\+?[0-9][0-9 \-]{7,18}$/', $phone)) return 'מספר הטלפון לא תקין.';
+    $changes = [];
+    if ($name !== (string)$client['name'])   $changes[] = "שם: {$client['name']} > {$name}";
+    if ($phone !== (string)$client['phone']) $changes[] = 'טלפון: ' . ($client['phone'] ?: 'ריק') . ' > ' . ($phone ?: 'ריק');
+    if (!$changes) return null;
+    $db->prepare("UPDATE clients SET name=?, phone=? WHERE id=?")->execute([$name, $phone, $client['id']]);
+    notifyOwner($db, "לקוח עדכן פרטים: {$name}", "היי ניסים,\n\nעודכנו פרטים באזור האישי:\n" . implode("\n", $changes) . "\n");
+    return null;
+}
+
+function emailTaken(PDO $db, string $email, int $clientId): bool {
+    $stmt = $db->prepare("SELECT COUNT(*) FROM clients WHERE LOWER(email)=? AND id<>?");
+    $stmt->execute([mb_strtolower($email), $clientId]);
+    return (bool)$stmt->fetchColumn();
+}
+
+/** המייל לא מתחלף כאן: רק נשלח קישור לכתובת החדשה, כדי ששגיאת הקלדה לא תנעל את הלקוח בחוץ */
+function requestEmailChange(PDO $db, array $client, string $email): ?string {
+    $id = (int)$client['id']; $email = trim($email);
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255) return 'כתובת המייל לא תקינה.';
+    if (tooManyAttempts($db, ["portal-email:{$id}" => [5, 3600]])) return 'נשלחו יותר מדי קישורים. אפשר לנסות שוב בעוד שעה.';
+    if (emailTaken($db, $email, $id)) return 'אי אפשר להשתמש בכתובת הזאת. אפשר לפנות אלינו ונעזור.';
+    $token = bin2hex(random_bytes(32));
+    $db->prepare("REPLACE INTO client_email_changes (client_id, new_email, token_hash, expires_at) VALUES (?,?,?,?)")
+       ->execute([$id, $email, hash('sha256', $token), date('Y-m-d H:i:s', time() + 86400)]);
+    $mail = portalMail($client['name'], 'אישור כתובת המייל החדשה', [
+        'ביקשת להחליף את כתובת המייל שלך באזור האישי לכתובת הזאת. אחרי האישור היא תשמש גם לכניסה וגם לקבלת הדוחות. הקישור תקף ל-24 שעות.',
+        'אם לא ביקשת את זה, אפשר להתעלם מהמייל.',
+    ], 'לאישור הכתובת', PORTAL_URL . 'confirm-email.php?t=' . $token);
+    return sendPortalMail($db, $email, $client['name'], 'אישור כתובת המייל החדשה בקורסילנד', $mail) ? null : 'המייל לא נשלח. אפשר לנסות שוב מאוחר יותר.';
+}
+
+function emailChangeByToken(PDO $db, string $token): ?array {
+    if (!preg_match('/^[0-9a-f]{64}$/', $token)) return null;
+    $stmt = $db->prepare("SELECT e.*, c.name, c.email FROM client_email_changes e JOIN clients c ON c.id=e.client_id JOIN client_logins l ON l.client_id=c.id
+                          WHERE e.token_hash=? AND e.expires_at > ? AND l.blocked=0");
+    $stmt->execute([hash('sha256', $token), date('Y-m-d H:i:s')]);
+    return $stmt->fetch() ?: null;
+}
+
+function confirmEmailChange(PDO $db, string $token): bool {
+    $c = emailChangeByToken($db, $token);
+    if (!$c || emailTaken($db, $c['new_email'], (int)$c['client_id'])) return false;
+    $stmt = $db->prepare("DELETE FROM client_email_changes WHERE client_id=? AND token_hash=?");
+    $stmt->execute([$c['client_id'], $c['token_hash']]);
+    if ($stmt->rowCount() !== 1) return false;
+    $db->prepare("UPDATE clients SET email=? WHERE id=?")->execute([$c['new_email'], $c['client_id']]);
+    // קישור איפוס שכבר נשלח לכתובת הישנה מפסיק לעבוד
+    $db->prepare("UPDATE client_logins SET token_hash=NULL, token_expires=NULL WHERE client_id=?")->execute([$c['client_id']]);
+    sendPortalMail($db, $c['email'], $c['name'], 'כתובת המייל שלך בקורסילנד הוחלפה', portalMail($c['name'], 'כתובת המייל הוחלפה', [
+        'כתובת המייל באזור האישי שלך הוחלפה, והכתובת הזאת כבר לא משמשת לכניסה ולקבלת דוחות.',
+        'אם זה לא היה ביוזמתך, חשוב להשיב למייל הזה בהקדם.',
+    ], 'לאזור האישי', PORTAL_URL));
+    notifyOwner($db, "לקוח החליף מייל: {$c['name']}", "היי ניסים,\n\nכתובת המייל של {$c['name']} הוחלפה באזור האישי:\n{$c['email']} > {$c['new_email']}\n\nהדוחות הבאים יישלחו לכתובת החדשה.\n");
+    return true;
 }

@@ -11,8 +11,7 @@ if (!isLoggedIn()) { http_response_code(401); echo json_encode(['success' => fal
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); echo json_encode(['success' => false, 'message' => 'Method Not Allowed']); exit; }
 
 // הגנת CSRF
-$token = $_POST['csrf_token'] ?? '';
-if (!hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
+if (!csrfValid()) {
     http_response_code(403);
     echo json_encode(['success' => false, 'message' => 'בקשה לא חוקית']);
     exit;

@@ -107,7 +107,7 @@ function renderPortal(PDO $db, array $client, array $get, string $base, string $
       <?php if ($courses): ?><div class="text-muted text-small"><?= escape(implode(', ', $courses)) ?></div><?php endif; ?></div>
     <?php if (!$preview): ?>
     <div class="p-actions">
-      <a href="/portal/account.php" class="btn btn-ghost btn-sm">החלפת סיסמה</a>
+      <a href="/portal/account.php" class="btn btn-ghost btn-sm">הפרטים שלי</a>
       <form method="POST" action="/portal/logout.php"><input type="hidden" name="csrf_token" value="<?= csrfToken() ?>"><button type="submit" class="btn btn-outline btn-sm">יציאה</button></form>
     </div>
     <?php endif; ?>

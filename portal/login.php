@@ -8,7 +8,7 @@ if (portalClient($db)) redirect('/portal/');
 $error = '';
 $email = (string)($_POST['email'] ?? '');
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!hash_equals($_SESSION['csrf_token'] ?? '', (string)($_POST['csrf_token'] ?? ''))) {
+    if (!csrfValid()) {
         $error = 'הדף היה פתוח זמן רב. אפשר לנסות שוב.';
     } else {
         $error = portalLogin($db, $email, (string)($_POST['password'] ?? ''));

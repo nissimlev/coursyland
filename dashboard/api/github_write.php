@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 // אותה בדיקה כמו verifyCsrf(), אבל מחזירה JSON במקום טקסט
-if (!hash_equals($_SESSION['csrf_token'] ?? '', $_POST['csrf_token'] ?? '')) {
+if (!csrfValid()) {
     fail(403, 'בקשה לא חוקית.');
 }
 
